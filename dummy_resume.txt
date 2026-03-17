@@ -1,0 +1,9 @@
+[MAYUR MANGESH PATIL]
+Full Stack Developer
+Experience:
+- Developed AI Study Planner using Next.js and Gemini API.
+- Implemented real-time PDF analysis and dynamic scheduling.
+- Built gamification systems with study streaks and points.
+Skills: React, Node.js, Python, Firebase, THREE.js.
+Education: Bachelor of Computer Engineering.
+Project: Starfall Study Planner - A premium AI-powered academic success platform.
