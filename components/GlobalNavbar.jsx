@@ -3,7 +3,7 @@
 import React, { useContext } from 'react';
 import { 
   Sparkles, LayoutDashboard, Calendar, MessageSquare, 
-  FileText, Brain, Timer, BarChart3, Sun, Moon, Zap, Trophy
+  FileText, Brain, Timer, BarChart3, Sun, Moon, Zap, Trophy, PenLine
 } from 'lucide-react';
 import { ThemeContext } from './ThemeContext';
 
@@ -13,6 +13,7 @@ const GlobalNavbar = ({ activeTab, setActiveTab, onHomeClick, showApp, setShowAp
   const navItems = [
     { id: 'overview', label: 'Overview', icon: <LayoutDashboard className="w-4 h-4" /> },
     { id: 'planner', label: 'Generator', icon: <Calendar className="w-4 h-4" /> },
+    { id: 'notes', label: 'Notes', icon: <PenLine className="w-4 h-4" /> },
     { id: 'doubts', label: 'Doubts', icon: <MessageSquare className="w-4 h-4" /> },
     { id: 'analyzer', label: 'Analyzer', icon: <FileText className="w-4 h-4" /> },
     { id: 'quiz', label: 'Quizzes', icon: <Brain className="w-4 h-4" /> },

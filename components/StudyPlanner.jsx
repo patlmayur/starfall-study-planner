@@ -18,6 +18,7 @@ import RuixenMoonChat from './ui/ruixen-moon-chat';
 import RadialOrbitalTimelineDemo from './ui/radial-orbital-timeline-demo';
 import AuroraBackground from './ui/aurora-background';
 import { ThemeContext } from './ThemeContext';
+import HandwrittenNotes from './HandwrittenNotes';
 
 // --- THREE.JS ANIMATED BACKGROUND ---
 // AuroraBackground removed (now imported from ./ui/aurora-background)
@@ -1396,6 +1397,16 @@ function StudyPlanner({ initialTab = 'overview', onBack, stats, setStats }) {
                         <div className="mt-12">
                             <PerformancePrediction studyPlan={studyPlan} />
                         </div>
+                    </section>
+                )}
+
+                {activeTab === 'notes' && (
+                    <section id="notes" className="animate-in fade-in slide-in-from-bottom-4 duration-500">
+                        <div className="mb-10 text-center">
+                            <h2 className="text-4xl md:text-6xl font-bold tracking-tight mb-4 text-transparent bg-clip-text bg-gradient-to-r from-amber-400 to-yellow-300" style={{ fontFamily: "'Caveat', cursive" }}>Handwritten Notes</h2>
+                            <p className={`text-xl font-light ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>AI-generated professor-style handwritten notes for any topic ✍️</p>
+                        </div>
+                        <HandwrittenNotes />
                     </section>
                 )}
 
