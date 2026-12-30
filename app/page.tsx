@@ -5,6 +5,7 @@ import { ThemeProvider } from "@/components/ThemeContext";
 import LandingPage from "@/components/LandingPage";
 import StudyPlanner from "@/components/StudyPlanner";
 import GlobalNavbar from "@/components/GlobalNavbar";
+import AuthProvider from "@/components/AuthProvider";
 
 export default function Home() {
   const [showApp, setShowApp] = useState(false);
@@ -19,27 +20,31 @@ export default function Home() {
 
   return (
     <ThemeProvider>
-      <main className="min-h-screen">
-        <GlobalNavbar 
-          showApp={showApp} 
-          setShowApp={setShowApp} 
-          activeTab={activeTab} 
-          setActiveTab={setActiveTab} 
-          onHomeClick={() => setShowApp(false)}
-          stats={userStats}
-        />
-        
-        {!showApp ? (
-          <LandingPage onLaunch={(tab = 'planner') => launchWithTab(tab)} />
-        ) : (
-          <StudyPlanner 
-            initialTab={activeTab} 
-            onBack={() => setShowApp(false)} 
-            stats={userStats}
-            setStats={setUserStats}
-          />
-        )}
-      </main>
+      <AuthProvider>
+        <main className="min-h-screen">
+          {showApp && (
+            <GlobalNavbar
+              showApp={showApp}
+              onHomeClick={() => setShowApp(false)}
+              stats={userStats}
+            />
+          )}
+
+          {!showApp ? (
+            <LandingPage
+              onLaunch={(tab = 'planner') => launchWithTab(tab)}
+              stats={userStats}
+            />
+          ) : (
+            <StudyPlanner
+              initialTab={activeTab}
+              onBack={() => setShowApp(false)}
+              stats={userStats}
+              setStats={setUserStats}
+            />
+          )}
+        </main>
+      </AuthProvider>
     </ThemeProvider>
   );
 }

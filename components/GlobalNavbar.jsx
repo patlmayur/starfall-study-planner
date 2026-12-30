@@ -2,24 +2,25 @@
 
 import React, { useContext } from 'react';
 import { 
-  Sparkles, LayoutDashboard, Calendar, MessageSquare, 
-  FileText, Brain, Timer, BarChart3, Sun, Moon, Zap, Trophy, PenLine
+  Sparkles, Sun, Moon, Zap, Trophy, LogOut
 } from 'lucide-react';
 import { ThemeContext } from './ThemeContext';
+import { signOut } from 'firebase/auth';
+import { auth } from '../lib/firebase';
+import { useAuth } from './AuthProvider';
 
-const GlobalNavbar = ({ activeTab, setActiveTab, onHomeClick, showApp, setShowApp, stats }) => {
+const GlobalNavbar = ({ onHomeClick, showApp, stats }) => {
   const { isDark, toggleDark } = useContext(ThemeContext);
+  const { user } = useAuth();
 
-  const navItems = [
-    { id: 'overview', label: 'Overview', icon: <LayoutDashboard className="w-4 h-4" /> },
-    { id: 'planner', label: 'Generator', icon: <Calendar className="w-4 h-4" /> },
-    { id: 'notes', label: 'Notes', icon: <PenLine className="w-4 h-4" /> },
-    { id: 'doubts', label: 'Doubts', icon: <MessageSquare className="w-4 h-4" /> },
-    { id: 'analyzer', label: 'Analyzer', icon: <FileText className="w-4 h-4" /> },
-    { id: 'quiz', label: 'Quizzes', icon: <Brain className="w-4 h-4" /> },
-    { id: 'timer', label: 'Focus', icon: <Timer className="w-4 h-4" /> },
-    { id: 'analytics', label: 'Analytics', icon: <BarChart3 className="w-4 h-4" /> },
-  ];
+  const handleSignOut = async () => {
+    if (!auth) return;
+    try {
+      await signOut(auth);
+    } catch (error) {
+      console.error('Failed to sign out:', error);
+    }
+  };
 
   return (
     <nav className={`fixed top-0 w-full z-50 transition-all duration-500 border-b ${
@@ -42,48 +43,35 @@ const GlobalNavbar = ({ activeTab, setActiveTab, onHomeClick, showApp, setShowAp
           </div>
         </div>
 
-        <div className="flex-1 max-w-2xl overflow-x-auto no-scrollbar relative">
-          <div className={`inline-flex items-center p-1.5 rounded-2xl relative transition-colors duration-500 ${isDark ? 'bg-slate-900/40 border border-slate-800/50' : 'bg-slate-100/50 border border-slate-200/50'}`}>
-            <button
-              onClick={onHomeClick}
-              className={`relative z-10 flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-all duration-300 ${
-                !showApp 
-                  ? 'text-white' 
-                  : 'text-slate-500 hover:text-slate-900 dark:hover:text-slate-300'
-              }`}
-            >
-              {!showApp && (
-                <div className="absolute inset-0 bg-indigo-600 rounded-xl shadow-[0_4px_12px_rgba(79,70,229,0.4)] animate-in fade-in zoom-in duration-300 -z-10" />
-              )}
-              <Zap className={`w-4 h-4 ${!showApp ? 'text-white' : 'text-indigo-500'}`} />
-              Home
-            </button>
-            
-            {navItems.map((item) => (
-              <button
-                key={item.id}
-                onClick={() => {
-                  setShowApp(true);
-                  setActiveTab(item.id);
-                }}
-                className={`relative z-10 flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-all duration-300 whitespace-nowrap ${
-                  showApp && activeTab === item.id
-                    ? 'text-white' 
-                    : 'text-slate-500 hover:text-slate-900 dark:hover:text-slate-300'
-                }`}
-              >
-                {showApp && activeTab === item.id && (
-                  <div className="absolute inset-0 bg-indigo-600 rounded-xl shadow-[0_4px_12px_rgba(79,70,229,0.4)] animate-in fade-in zoom-in duration-300 -z-10" />
-                )}
-                <span className={showApp && activeTab === item.id ? 'text-white' : 'text-indigo-500/80'}>{item.icon}</span>
-                {item.label}
-              </button>
-            ))}
-          </div>
-        </div>
+        {showApp && (
+          <button
+            onClick={onHomeClick}
+            className={`hidden sm:flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold border transition-all ${
+              isDark
+                ? 'border-slate-800 bg-slate-900/70 text-slate-300 hover:text-white hover:bg-slate-800'
+                : 'border-slate-200 bg-white/80 text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+            }`}
+          >
+            <Zap className="w-4 h-4 text-indigo-500" />
+            Back to Home
+          </button>
+        )}
 
         {/* Right: Stats & Theme */}
         <div className="flex items-center gap-4 shrink-0">
+          <div className="hidden md:flex items-center gap-2 min-w-0">
+            <span className={`max-w-40 truncate text-xs ${isDark ? 'text-slate-400' : 'text-slate-600'}`} title={user?.email || user?.displayName || ''}>
+              {user?.displayName || user?.email}
+            </span>
+            <button
+              onClick={handleSignOut}
+              title="Sign out"
+              aria-label="Sign out"
+              className={`p-2 rounded-xl transition-all border ${isDark ? 'border-slate-800 bg-slate-900 hover:bg-slate-800 text-slate-300' : 'border-slate-200 bg-white shadow-sm hover:bg-slate-50 text-slate-600'}`}
+            >
+              <LogOut className="w-4 h-4" />
+            </button>
+          </div>
           <div className="hidden lg:flex items-center gap-6 border-l border-slate-800 pl-6 h-8">
             <div className="flex flex-col items-end">
               <span className="text-[10px] uppercase tracking-widest text-slate-500 font-bold leading-none">Streak</span>

@@ -1,0 +1,1061 @@
+@property --r {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+
+.sf-landing {
+  --bg: #000;
+  --fg: #f4f2f7;
+  --dim: #9c98a8;
+  --line: #ffffff24;
+  color-scheme: dark;
+  background: var(--bg);
+  color: var(--fg);
+  font: 400 16px/1.6 Inter, system-ui, sans-serif;
+  min-height: 100vh;
+  position: relative;
+  overflow-x: clip;
+}
+
+.sf-landing canvas.sf-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.sf-landing nav.sf-nav {
+  position: fixed;
+  z-index: 40;
+  top: calc(env(safe-area-inset-top, 0px) + 12px);
+  left: 50%;
+  translate: -50% 0;
+  width: min(1020px, 95%);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid var(--line);
+  border-radius: 99px;
+  padding: 5px 10px;
+  background: #0a0814cc;
+  backdrop-filter: blur(12px);
+  font-size: 14px;
+}
+
+.sf-landing nav.sf-nav .sf-nav-links {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex-wrap: wrap;
+}
+
+.sf-landing nav.sf-nav a,
+.sf-landing nav.sf-nav button.sf-nav-btn {
+  color: var(--fg);
+  text-decoration: none;
+  background: none;
+  border: none;
+  padding: 6px 11px;
+  border-radius: 99px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  font: inherit;
+  transition: background 0.2s, color 0.2s;
+}
+
+.sf-landing nav.sf-nav a:hover,
+.sf-landing nav.sf-nav a:focus-visible,
+.sf-landing nav.sf-nav button.sf-nav-btn:hover,
+.sf-landing nav.sf-nav button.sf-nav-btn:focus-visible {
+  background: #ffffff1f;
+}
+
+.sf-landing nav.sf-nav button.sf-nav-cta {
+  background: linear-gradient(#08060f, #08060f) padding-box,
+    conic-gradient(from var(--r), #4f6dff, #b265e8, #ff6a4d, #4f6dff) border-box;
+  border: 1px solid transparent;
+  animation: sf-spin 3s linear infinite;
+  padding: 6px 14px;
+  font-weight: 500;
+}
+
+@media (max-width: 780px) {
+  .sf-landing nav.sf-nav .sf-hide-sm {
+    display: none;
+  }
+}
+
+.sf-landing section.sf-sec {
+  position: relative;
+  z-index: 1;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+  padding: 76px 24px 56px;
+  gap: 22px;
+}
+
+.sf-landing .sf-pill {
+  border: 1px solid var(--line);
+  border-radius: 99px;
+  padding: 4px 14px;
+  font-size: 13px;
+  background: #0008;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sf-landing h1.sf-h,
+.sf-landing h2.sf-h {
+  font-weight: 300;
+  font-size: clamp(2rem, 5vw, 4rem);
+  line-height: 1.18;
+  letter-spacing: -0.02em;
+  max-width: 18ch;
+  background: linear-gradient(100deg, #fff 40%, #6d6878 50%, #fff 60%) 0 0 / 300% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: sf-shine 6s linear infinite;
+}
+
+@keyframes sf-shine {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0 0;
+  }
+}
+
+.sf-landing p.sf-p {
+  color: var(--dim);
+  max-width: 56ch;
+  text-shadow: 0 0 12px #000;
+}
+
+.sf-landing .sf-btns {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.sf-landing a.sf-btn,
+.sf-landing button.sf-btn {
+  color: var(--fg);
+  text-decoration: none;
+  border-radius: 99px;
+  padding: 11px 26px;
+  background: #ffffff0d;
+  border: 1px solid var(--line);
+  font: inherit;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  transition: background 0.2s, box-shadow 0.2s, transform 0.2s;
+}
+
+.sf-landing a.sf-btn:hover,
+.sf-landing a.sf-btn:focus-visible,
+.sf-landing button.sf-btn:hover,
+.sf-landing button.sf-btn:focus-visible {
+  background: #ffffff22;
+}
+
+.sf-landing a.sf-btn.main,
+.sf-landing button.sf-btn.main {
+  background: linear-gradient(#08060f, #08060f) padding-box,
+    conic-gradient(from var(--r), #4f6dff, #b265e8, #ff6a4d, #4f6dff) border-box;
+  border: 1px solid transparent;
+  box-shadow: 0 0 18px #8a6cff44;
+  animation: sf-spin 3s linear infinite;
+}
+
+@keyframes sf-spin {
+  to {
+    --r: 360deg;
+  }
+}
+
+.sf-landing .sf-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  gap: 16px;
+  width: min(980px, 100%);
+  text-align: left;
+}
+
+.sf-landing .sf-card {
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 24px;
+  background: #0c0a18b3;
+  backdrop-filter: blur(8px);
+  transition: transform 0.25s, box-shadow 0.25s, border-color 0.25s, opacity 0.9s, translate 0.9s, filter 0.9s;
+}
+
+.sf-landing .sf-card:hover {
+  transform: translateY(-8px);
+  box-shadow: 0 0 36px #8a6cff55;
+  border-color: #ffffff44;
+}
+
+.sf-landing .sf-card b.sf-stat {
+  display: block;
+  font-weight: 400;
+  font-size: 2.6rem;
+  line-height: 1.1;
+  margin-bottom: 6px;
+  color: #e79ab8;
+}
+
+.sf-landing .sf-card h3 {
+  font-weight: 500;
+  font-size: 1.1rem;
+  margin-bottom: 6px;
+  color: var(--fg);
+}
+
+.sf-landing .sf-card p {
+  color: var(--dim);
+  font-size: 0.93rem;
+}
+
+/* Scroll reveal */
+.sf-landing.js section.sf-sec .sf-reveal {
+  opacity: 0;
+  translate: 0 42px;
+  filter: blur(10px);
+  transition: opacity 0.85s, translate 0.85s, filter 0.85s;
+}
+
+.sf-landing.js section.sf-sec.on .sf-reveal {
+  opacity: 1;
+  translate: 0 0;
+  filter: none;
+}
+
+.sf-landing.js section.sf-sec.on .sf-delay-1 { transition-delay: 0.12s; }
+.sf-landing.js section.sf-sec.on .sf-delay-2 { transition-delay: 0.24s; }
+.sf-landing.js section.sf-sec.on .sf-delay-3 { transition-delay: 0.36s; }
+
+/* Split & Galaxy layouts */
+.sf-landing .sf-split {
+  justify-content: flex-end;
+  padding-bottom: 24vh;
+}
+
+.sf-landing .sf-split > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 32px;
+  width: min(1000px, 100%);
+  text-align: left;
+  align-items: center;
+}
+
+.sf-landing .sf-split h2.sf-h,
+.sf-landing .sf-split aside {
+  flex: 1 1 300px;
+}
+
+.sf-landing .sf-split .sf-btns {
+  justify-content: flex-start;
+  margin-top: 20px;
+}
+
+.sf-landing .sf-galaxy {
+  justify-content: space-between;
+  padding: 12vh 24px;
+}
+
+/* Interactive 3D Folder Stage */
+.sf-landing .sf-stage {
+  position: relative;
+  width: min(1160px, 100%);
+  height: 590px;
+  perspective: 1800px;
+}
+
+.sf-landing .sf-stage::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(closest-side, #7b62ff66, transparent);
+  animation: sf-breathe 5s ease-in-out infinite alternate;
+  pointer-events: none;
+}
+
+@keyframes sf-breathe {
+  to {
+    transform: scale(1.18);
+    opacity: 0.55;
+  }
+}
+
+.sf-landing .sf-folder {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 310px;
+  height: 410px;
+  margin: -205px 0 0 -155px;
+  transform-style: preserve-3d;
+  transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+  transition: transform 0.2s;
+  cursor: pointer;
+}
+
+.sf-landing .sf-folder .back,
+.sf-landing .sf-folder .cover {
+  position: absolute;
+  inset: 0;
+  border-radius: 6px 18px 18px 6px;
+  border: 1px solid #62c8d488;
+}
+
+.sf-landing .sf-folder .back {
+  background: linear-gradient(155deg, #16495c, #081829 65%, #0e0a24);
+  box-shadow:
+    6px 0 0 -2px #cbd5e122,
+    10px 0 0 -4px #94a3b81c,
+    0 40px 80px -20px #000;
+}
+
+.sf-landing .sf-folder .cover {
+  z-index: 3;
+  transform-origin: left;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 80% 18%, #7b62ff33, transparent 50%),
+    radial-gradient(circle at 20% 85%, #38bdf82e, transparent 52%),
+    linear-gradient(135deg, #13445aee 0%, #071e30f5 48%, #100926fa 100%);
+  backdrop-filter: blur(8px);
+  box-shadow:
+    inset 0 1px 0 #ffffff44,
+    inset 0 -1px 0 #62c8d444,
+    0 30px 65px -15px #000,
+    0 0 38px #4f6dff2e;
+  transition: transform 1s cubic-bezier(0.3, 1.3, 0.5, 1) 0.5s, opacity 0.6s 0.5s, box-shadow 0.35s;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 24px 24px 22px 32px;
+  text-align: left;
+}
+
+.sf-landing .sf-folder:not(.open):hover .cover {
+  box-shadow:
+    inset 0 1px 0 #ffffff66,
+    0 34px 75px -12px #000,
+    0 0 55px #62c8d455;
+}
+
+.sf-landing .sf-folder .cover::after {
+  content: '';
+  position: absolute;
+  inset: -40%;
+  background: linear-gradient(112deg, transparent 42%, #ffffff1f 50%, transparent 58%);
+  animation: sf-sweep 5s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.sf-landing .sf-book-spine {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 14px;
+  background: linear-gradient(90deg, #04101a, #62c8d455 55%, #071928);
+  border-right: 1px solid #62c8d444;
+}
+
+.sf-landing .sf-book-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.sf-landing .sf-book-code {
+  font-size: 11px;
+  letter-spacing: 0.24em;
+  color: #93e4ef;
+  font-weight: 600;
+}
+
+.sf-landing .sf-book-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  padding: 4px 10px;
+  border-radius: 99px;
+  color: #e0e7ff;
+  background: #4f6dff2e;
+  border: 1px solid #818cf866;
+  box-shadow: 0 0 14px #4f6dff44;
+}
+
+.sf-landing .sf-book-emblem {
+  position: relative;
+  width: 116px;
+  height: 116px;
+  margin: 4px auto;
+  display: grid;
+  place-items: center;
+}
+
+.sf-landing .sf-emblem-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 1px dashed #62c8d466;
+  animation: sf-orbit-spin 18s linear infinite;
+}
+
+.sf-landing .sf-emblem-ring.r2 {
+  inset: 12px;
+  border-style: solid;
+  border-color: #818cf855 transparent #e0649f55 transparent;
+  animation-duration: 10s;
+  animation-direction: reverse;
+}
+
+@keyframes sf-orbit-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.sf-landing .sf-emblem-core {
+  position: relative;
+  width: 68px;
+  height: 68px;
+  border-radius: 20px;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(circle at 30% 30%, #4f6dff66, #0b1c30ee 75%);
+  border: 1px solid #62c8d488;
+  box-shadow: 0 0 28px #4f6dff55, inset 0 0 14px #62c8d433;
+}
+
+.sf-landing .sf-emblem-star {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  filter: drop-shadow(0 0 8px #a5b4fc);
+}
+
+.sf-landing .sf-book-title {
+  text-align: center;
+}
+
+.sf-landing .sf-book-title strong {
+  display: block;
+  font-size: 1.35rem;
+  font-weight: 600;
+  letter-spacing: 0.24em;
+  color: #f8fafc;
+  text-shadow: 0 0 18px #62c8d466;
+}
+
+.sf-landing .sf-book-title span {
+  display: block;
+  margin-top: 4px;
+  font-size: 11px;
+  letter-spacing: 0.26em;
+  color: #94a3b8;
+}
+
+.sf-landing .sf-book-symbols {
+  display: flex;
+  justify-content: center;
+  gap: 7px;
+}
+
+.sf-landing .sf-book-symbols span {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  background: #ffffff0c;
+  border: 1px solid #ffffff22;
+  box-shadow: inset 0 1px 0 #ffffff22;
+}
+
+.sf-landing .sf-book-hint {
+  text-align: center;
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #a5f3fc;
+  opacity: 0.85;
+}
+
+.sf-landing .sf-folder .clip {
+  position: absolute;
+  z-index: 4;
+  right: -20px;
+  top: 41%;
+  width: 56px;
+  height: 46px;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding-right: 10px;
+  background: linear-gradient(90deg, #27323f, #090c12);
+  border: 1px solid #62c8d455;
+  border-left: 6px solid #cbd5e1;
+  box-shadow: 0 10px 24px -6px #000;
+  transition: transform 0.5s 1s, opacity 0.5s 1s;
+}
+
+.sf-landing .sf-clip-gem {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #67e8f9;
+  box-shadow: 0 0 12px #22d3ee, 0 0 22px #4f6dff;
+}
+
+.sf-landing .sf-print {
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  top: 50%;
+  width: 194px;
+  height: 246px;
+  margin: -123px 0 0 -97px;
+  padding: 10px;
+  background: #100d1e;
+  color: var(--fg);
+  border: 1px solid #ffffff2e;
+  font-size: 13.5px;
+  text-align: left;
+  border-radius: 10px;
+  box-shadow: 0 14px 28px -8px #000;
+  cursor: pointer;
+  transform: translateY(calc(var(--i) * 1.5px - 6px)) rotate(calc(var(--i) * 1.1deg - 4.5deg));
+  transition: transform 0.55s cubic-bezier(0.22, 1.28, 0.36, 1) calc(var(--i) * 35ms), translate 0.25s, box-shadow 0.3s, border-color 0.3s, opacity 0.25s, background 0.3s;
+}
+
+.sf-landing .sf-print i {
+  position: relative;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  height: 184px;
+  margin-bottom: 10px;
+  border-radius: 6px;
+  background: radial-gradient(circle, var(--a), #0c0a18 75%);
+  transition: filter 0.3s, background 0.3s;
+}
+
+.sf-landing .sf-print i::after {
+  content: '';
+  position: absolute;
+  inset: -40%;
+  background: linear-gradient(105deg, transparent 40%, #fff5 50%, transparent 60%);
+  animation: sf-sweep 3.5s ease-in-out infinite;
+  animation-delay: calc(var(--i) * 0.4s);
+}
+
+@keyframes sf-sweep {
+  0% { transform: translateX(-80%); }
+  60%, 100% { transform: translateX(80%); }
+}
+
+.sf-landing .sf-print svg {
+  width: 68px;
+  height: 68px;
+  fill: none;
+  stroke: #fff;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 200;
+  filter: drop-shadow(0 0 10px var(--a));
+  transition: transform 0.3s, filter 0.3s;
+}
+
+.sf-landing .sf-folder.open .sf-print svg {
+  animation: sf-drawin 1.6s ease both;
+  animation-delay: calc(0.5s + var(--i) * 0.08s);
+}
+
+@keyframes sf-drawin {
+  from { stroke-dashoffset: 200; }
+}
+
+.sf-landing .sf-print b {
+  font-weight: 500;
+  display: block;
+}
+
+.sf-landing .sf-folder:not(.open):hover .sf-print {
+  translate: 0 -28px;
+}
+
+.sf-landing .sf-folder.open .cover {
+  transform: rotateY(-168deg);
+  opacity: 0.25;
+  transition-delay: 0.15s;
+}
+
+.sf-landing .sf-folder.open .clip {
+  transform: translate(90px, 190px) rotate(35deg);
+  opacity: 0;
+  transition-delay: 0s;
+}
+
+.sf-landing .sf-folder.open .sf-print {
+  z-index: 5;
+  opacity: 0.76;
+  transform: translate(calc(var(--col) * 216px), calc(var(--row) * 264px - 132px)) rotate(calc((var(--i) - 4) * 0.9deg));
+  transition-delay: calc(0.25s + var(--i) * 45ms);
+}
+
+.sf-landing .sf-folder.open .sf-print:hover {
+  opacity: 1;
+  z-index: 12;
+  translate: 0 -14px;
+  border-color: color-mix(in srgb, var(--a) 70%, #fff);
+  box-shadow: 0 0 28px color-mix(in srgb, var(--a) 55%, transparent);
+}
+
+.sf-landing .sf-folder.open .sf-print.sel {
+  z-index: 20;
+  opacity: 1;
+  translate: 0 -22px;
+  transform: translate(calc(var(--col) * 216px), calc(var(--row) * 264px - 132px)) rotate(0deg) scale(1.16);
+  transition-delay: 0s;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--a) 28%, #120e24), #0c0918 75%);
+  border: 2px solid color-mix(in srgb, var(--a) 85%, #fff);
+  box-shadow:
+    0 0 36px var(--a),
+    0 0 85px color-mix(in srgb, var(--a) 60%, transparent),
+    inset 0 0 24px color-mix(in srgb, var(--a) 30%, transparent);
+  animation: sf-card-bloom 2.2s ease-in-out infinite alternate;
+}
+
+.sf-landing .sf-folder.open .sf-print.sel i {
+  background: radial-gradient(circle, color-mix(in srgb, var(--a) 95%, #fff), #140f2c 76%);
+}
+
+.sf-landing .sf-folder.open .sf-print.sel svg {
+  transform: scale(1.12);
+  filter: drop-shadow(0 0 18px #fff) drop-shadow(0 0 28px var(--a));
+}
+
+@keyframes sf-card-bloom {
+  from {
+    box-shadow:
+      0 0 30px var(--a),
+      0 0 70px color-mix(in srgb, var(--a) 52%, transparent),
+      inset 0 0 20px color-mix(in srgb, var(--a) 25%, transparent);
+  }
+  to {
+    box-shadow:
+      0 0 46px var(--a),
+      0 0 110px color-mix(in srgb, var(--a) 78%, transparent),
+      inset 0 0 32px color-mix(in srgb, var(--a) 40%, transparent);
+  }
+}
+
+@media (max-width: 1120px) {
+  .sf-landing .sf-stage {
+    height: 540px;
+  }
+  .sf-landing .sf-folder.open .sf-print {
+    transform: translate(calc(var(--col) * 168px), calc(var(--row) * 212px - 106px)) scale(0.84);
+  }
+  .sf-landing .sf-folder.open .sf-print.sel {
+    transform: translate(calc(var(--col) * 168px), calc(var(--row) * 212px - 106px)) scale(0.98);
+  }
+}
+
+@media (max-width: 820px) {
+  .sf-landing .sf-stage {
+    height: 540px;
+  }
+  .sf-landing .sf-folder.open .sf-print {
+    transform: translate(calc((var(--mcol) - 1) * 116px), calc((var(--mrow) - 1) * 156px)) scale(0.6);
+  }
+  .sf-landing .sf-folder.open .sf-print.sel {
+    transform: translate(calc((var(--mcol) - 1) * 116px), calc((var(--mrow) - 1) * 156px)) scale(0.72);
+  }
+}
+
+.sf-landing .sf-toggle {
+  font: inherit;
+  color: var(--fg);
+  background: #ffffff14;
+  border: 1px solid var(--line);
+  border-radius: 99px;
+  padding: 10px 26px;
+  cursor: pointer;
+}
+
+.sf-landing .sf-info.sf-info-card {
+  width: min(860px, 100%);
+  min-height: 190px;
+  padding: 26px 28px 20px;
+  border-radius: 24px;
+  border: 1px solid color-mix(in srgb, var(--a) 55%, #ffffff22);
+  background: linear-gradient(145deg, color-mix(in srgb, var(--a) 18%, #0d0a1a), #080612eb 70%);
+  backdrop-filter: blur(16px);
+  box-shadow: 0 24px 70px -22px color-mix(in srgb, var(--a) 65%, transparent), inset 0 1px 0 #ffffff2a;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+  text-align: left;
+  transition: border-color 0.35s, box-shadow 0.35s, background 0.35s;
+}
+
+.sf-landing .sf-info-head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+}
+
+.sf-landing .sf-info-icon {
+  width: 56px;
+  height: 56px;
+  border-radius: 16px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(circle at 30% 30%, color-mix(in srgb, var(--a) 90%, #fff), var(--a) 60%, #140f2c);
+  box-shadow: 0 0 28px color-mix(in srgb, var(--a) 75%, transparent);
+}
+
+.sf-landing .sf-info-tag {
+  display: block;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.16em;
+  color: color-mix(in srgb, var(--a) 70%, #fff);
+  margin-bottom: 2px;
+}
+
+.sf-landing .sf-info.sf-info-card h3 {
+  font-weight: 500;
+  font-size: clamp(1.35rem, 2.5vw, 1.85rem);
+  color: #fff;
+  line-height: 1.2;
+}
+
+.sf-landing .sf-info-desc {
+  color: #d4d0e0;
+  font-size: 1rem;
+  line-height: 1.6;
+}
+
+.sf-landing .sf-info-highlights {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.sf-landing .sf-highlight-chip {
+  font-size: 12px;
+  padding: 5px 12px;
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--a) 16%, #ffffff0d);
+  border: 1px solid color-mix(in srgb, var(--a) 40%, #ffffff1a);
+  color: #f4f2f7;
+}
+
+.sf-landing .sf-step-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 99px;
+  border: 1px solid #ffffff26;
+  background: #ffffff0f;
+  color: #fff;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  transition: background 0.2s, border-color 0.2s;
+}
+
+.sf-landing .sf-step-btn:hover {
+  background: #ffffff24;
+  border-color: var(--a);
+}
+
+.sf-landing .sf-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 99px;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  background: #ffffff2e;
+  transition: width 0.25s, background 0.25s, box-shadow 0.25s;
+}
+
+.sf-landing .sf-dot.active {
+  width: 24px;
+  background: var(--dc);
+  box-shadow: 0 0 12px var(--dc);
+}
+
+.sf-landing .sf-info span.sf-bar {
+  display: block;
+  height: 2px;
+  margin: 4px 0 0;
+  width: 100%;
+  background: linear-gradient(90deg, var(--a), #ff6a4d);
+  transform-origin: left;
+}
+
+.sf-landing .sf-info.go > * {
+  animation: sf-rise 0.6s both;
+}
+
+.sf-landing .sf-info.go span.sf-bar {
+  animation: sf-fill 3.5s linear both;
+}
+
+@keyframes sf-rise {
+  from {
+    opacity: 0;
+    translate: 0 14px;
+  }
+}
+
+@keyframes sf-fill {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+/* Marquee / Voices */
+.sf-landing .sf-marquee {
+  width: 100vw;
+  overflow: hidden;
+  padding: 22px 0;
+  perspective: 1200px;
+  mask-image: linear-gradient(90deg, transparent, #000 15%, #000 85%, transparent);
+}
+
+.sf-landing .sf-marquee > div {
+  display: flex;
+  width: max-content;
+  animation: sf-slide 36s linear infinite;
+}
+
+.sf-landing .sf-marquee.rev > div {
+  animation-direction: reverse;
+}
+
+.sf-landing .sf-marquee + .sf-marquee {
+  margin-top: -24px;
+}
+
+.sf-landing .sf-marquee:hover > div {
+  animation-play-state: paused;
+}
+
+@keyframes sf-slide {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+.sf-landing .sf-marquee figure {
+  position: relative;
+  width: 320px;
+  margin-right: 22px;
+  padding: 56px 24px 22px;
+  font-size: 17px;
+  border: 1px solid var(--k, var(--line));
+  border-radius: 18px;
+  text-align: left;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--k, #4f6dff) 30%, #0c0a18), #0a0814 65%);
+  box-shadow: inset 0 1px 0 #ffffff40, 0 14px 26px -18px var(--k, #4f6dff);
+  transition: transform 0.3s, box-shadow 0.3s;
+}
+
+.sf-landing .sf-marquee figure::before {
+  content: '“';
+  position: absolute;
+  top: -4px;
+  left: 20px;
+  font: 80px/1 Georgia, serif;
+  color: var(--k, #4f6dff);
+  text-shadow: 0 0 20px var(--k, #4f6dff);
+}
+
+.sf-landing .sf-marquee figure:hover {
+  transform: translateY(-10px) rotateX(8deg) scale(1.05);
+  box-shadow: 0 0 34px var(--k, #4f6dff);
+}
+
+.sf-landing .sf-marquee figcaption {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 20px;
+  font-size: 13px;
+  color: var(--dim);
+}
+
+.sf-landing .sf-marquee figcaption::before {
+  content: '';
+  width: 38px;
+  height: 38px;
+  flex: none;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 36%, #fff 0 7px, transparent 8px),
+    radial-gradient(circle at 50% 100%, #fff 0 13px, transparent 14px),
+    var(--k, #4f6dff);
+}
+
+/* Pricing 3D Cards */
+.sf-landing .sf-pricing .sf-cards {
+  align-items: center;
+  gap: 22px;
+  padding: 24px 0;
+}
+
+.sf-landing .sf-pricing .sf-card {
+  position: relative;
+  text-align: center;
+  padding: 34px 24px;
+  border-color: var(--k);
+  background: linear-gradient(165deg, color-mix(in srgb, var(--k) 32%, #0c0a18), #0a0814 55%);
+  box-shadow: 0 30px 50px -24px var(--k), inset 0 1px 0 #ffffff40;
+  transform: perspective(900px) rotateY(var(--ry, var(--s))) rotateX(var(--rx, 0deg));
+}
+
+.sf-landing .sf-pricing .sf-card:hover {
+  box-shadow: 0 36px 70px -18px var(--k), 0 0 40px color-mix(in srgb, var(--k) 55%, transparent);
+  transform: perspective(900px) rotateY(var(--ry, 0deg)) rotateX(var(--rx, 0deg)) scale(1.05);
+}
+
+.sf-landing .sf-pricing .sf-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(220px at var(--gx, 50%) var(--gy, 0%), #ffffff2e, transparent 70%);
+}
+
+.sf-landing .sf-pricing .sf-card.pop {
+  padding: 50px 24px;
+  border-width: 2px;
+}
+
+.sf-landing .sf-pricing b.sf-price {
+  display: block;
+  margin: 14px 0;
+  font-weight: 400;
+  font-size: 2.4rem;
+  color: #fff;
+  text-shadow: 0 2px 0 var(--k), 0 4px 0 #0008, 0 0 24px var(--k);
+}
+
+.sf-landing .sf-pricing ul {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 22px;
+  text-align: left;
+  color: var(--dim);
+}
+
+.sf-landing .sf-pricing li {
+  padding: 7px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.sf-landing .sf-pricing li::before {
+  content: '✓ ';
+  color: var(--k);
+}
+
+.sf-landing .sf-pricing em.sf-badge {
+  position: absolute;
+  top: -13px;
+  left: 50%;
+  translate: -50% 0;
+  white-space: nowrap;
+  font-style: normal;
+  font-size: 13px;
+  padding: 2px 14px;
+  border-radius: 99px;
+  background: linear-gradient(90deg, #4f6dff, #e0649f);
+}
+
+@media (max-width: 760px) {
+  .sf-landing .sf-pricing .sf-card {
+    --s: 0deg !important;
+  }
+}
+
+/* FAQ */
+.sf-landing .sf-faq {
+  width: min(680px, 100%);
+  text-align: left;
+}
+
+.sf-landing .sf-faq details {
+  border-bottom: 1px solid var(--line);
+  padding: 16px 0;
+}
+
+.sf-landing .sf-faq summary {
+  cursor: pointer;
+  font-weight: 500;
+}
+
+.sf-landing .sf-faq details p {
+  margin-top: 8px;
+  color: var(--dim);
+  font-size: 0.95rem;
+}
+
+/* Footer */
+.sf-landing footer.sf-footer {
+  position: relative;
+  z-index: 1;
+  text-align: center;
+  padding: 36px 24px;
+  border-top: 1px solid var(--line);
+  color: var(--dim);
+  font-size: 13px;
+  background: #04030acc;
+  backdrop-filter: blur(8px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sf-landing *,
+  .sf-landing *::before,
+  .sf-landing *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

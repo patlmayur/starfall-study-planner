@@ -1250,23 +1250,14 @@ Output ONLY raw HTML. No preamble, no closing chatter.`;
   return (
     <div className="max-w-5xl mx-auto w-full animate-in fade-in slide-in-from-bottom-4 duration-500">
       {/* ── Top Header & Action ── */}
-      <div className="flex items-center justify-between mb-6 flex-wrap gap-3">
-        <div className="flex items-center gap-3">
-          <span className="text-3xl">✍️</span>
-          <div>
-            <h1
-              className="text-2xl md:text-3xl font-bold tracking-tight"
-              style={{
-                fontFamily: "'Caveat', cursive",
-                color: isDark ? '#fde68a' : '#1c1917',
-              }}
-            >
-              Master Handwritten Notes
-            </h1>
-            <p className="text-xs md:text-sm font-medium opacity-80" style={{ color: isDark ? '#a16207' : '#92400e', fontFamily: 'Inter, sans-serif' }}>
-              All Boards (SSC, HSC, CBSE, ICSE, University) • In-Depth ChatGPT/Google Quality • Custom Fonts & Sizes
-            </p>
-          </div>
+      <div className="flex items-center justify-end mb-5 flex-wrap gap-3">
+        <div className="mr-auto hidden sm:block">
+          <p className="text-xs font-semibold uppercase tracking-[0.16em]" style={{ color: isDark ? '#a16207' : '#92400e', fontFamily: 'Inter, sans-serif' }}>
+            Note Studio
+          </p>
+          <p className="text-sm opacity-80" style={{ color: isDark ? '#fde68a' : '#78716c', fontFamily: 'Inter, sans-serif' }}>
+            Board-ready notes with a custom handwriting style
+          </p>
         </div>
 
         <div className="flex items-center gap-3 ml-auto">
