@@ -55,6 +55,13 @@ export default function LiveStudyRoom() {
   const [mediaNotice, setMediaNotice] = useState('');
   const [turnNotice, setTurnNotice] = useState('');
   const [iceSummary, setIceSummary] = useState(null);
+  const [showIceDebug, setShowIceDebug] = useState(false);
+  const [iceStates, setIceStates] = useState({
+    iceConnectionState: 'new',
+    connectionState: 'new',
+    iceGatheringState: 'new',
+    signalingState: 'stable',
+  });
   const [localhostUrl, setLocalhostUrl] = useState('');
   const [httpsUrl, setHttpsUrl] = useState('');
   const [micOn, setMicOn] = useState(true);
@@ -218,6 +225,13 @@ export default function LiveStudyRoom() {
       setMediaNotice('');
       setTurnNotice('');
       setIceSummary(null);
+      setShowIceDebug(false);
+      setIceStates({
+        iceConnectionState: 'new',
+        connectionState: 'new',
+        iceGatheringState: 'new',
+        signalingState: 'stable',
+      });
       setHasLocalMedia(false);
       setRemoteAudioMuted(false);
       setAutoplayBlocked(false);
@@ -591,10 +605,20 @@ export default function LiveStudyRoom() {
         const summary = {
           iceConnectionState: pc.iceConnectionState,
           connectionState: pc.connectionState,
+          iceGatheringState: pc.iceGatheringState,
+          signalingState: pc.signalingState,
           localType: local?.candidateType || 'unknown',
           remoteType: remote?.candidateType || 'unknown',
+          localProtocol: local?.protocol || selectedPair.protocol || 'udp',
+          remoteProtocol: remote?.protocol || selectedPair.protocol || 'udp',
           protocol: local?.protocol || selectedPair.protocol || 'udp',
           relayProtocol: local?.relayProtocol || null,
+          localAddress: local?.address || local?.ip || null,
+          localPort: local?.port || null,
+          remoteAddress: remote?.address || remote?.ip || null,
+          remotePort: remote?.port || null,
+          bytesSent: selectedPair.bytesSent ?? 0,
+          bytesReceived: selectedPair.bytesReceived ?? 0,
         };
         setIceSummary(summary);
         if (typeof window !== 'undefined') {
@@ -604,6 +628,13 @@ export default function LiveStudyRoom() {
             provider: turnMetaRef.current.provider,
           };
         }
+        console.info('[LiveStudyRoom][ICE] Selected candidate pair:', {
+          iceConnectionState: summary.iceConnectionState,
+          connectionState: summary.connectionState,
+          local: `${summary.localType}/${summary.localProtocol}${summary.relayProtocol ? `(${summary.relayProtocol})` : ''}`,
+          remote: `${summary.remoteType}/${summary.remoteProtocol}`,
+          provider: turnMetaRef.current.provider,
+        });
       }
     } catch {
       // Ignore stats errors on closing connections
@@ -827,6 +858,23 @@ export default function LiveStudyRoom() {
         if (sessionIdRef.current !== sessionId || pcRef.current !== pc) return;
         const iceState = pc.iceConnectionState;
         const connState = pc.connectionState;
+        const gatheringState = pc.iceGatheringState;
+        const sigState = pc.signalingState;
+
+        setIceStates({
+          iceConnectionState: iceState,
+          connectionState: connState,
+          iceGatheringState: gatheringState,
+          signalingState: sigState,
+        });
+        console.info('[LiveStudyRoom][ICE] State change:', {
+          role,
+          iceConnectionState: iceState,
+          connectionState: connState,
+          iceGatheringState: gatheringState,
+          signalingState: sigState,
+          provider: turnMetaRef.current.provider,
+        });
 
         if (iceState === 'connected' || iceState === 'completed' || connState === 'connected') {
           if (iceRestartTimerRef.current) {
@@ -841,6 +889,7 @@ export default function LiveStudyRoom() {
           setStatus('Connecting across networks (ICE)...');
         } else if (iceState === 'disconnected') {
           setStatus('Connection interrupted. Trying to reconnect...');
+          inspectSelectedCandidatePair(pc);
           if (!iceRestartTimerRef.current) {
             iceRestartTimerRef.current = setTimeout(() => {
               iceRestartTimerRef.current = null;
@@ -853,6 +902,7 @@ export default function LiveStudyRoom() {
             }, 3000);
           }
         } else if (iceState === 'failed' || connState === 'failed') {
+          inspectSelectedCandidatePair(pc);
           if (iceRestartTimerRef.current) {
             clearTimeout(iceRestartTimerRef.current);
             iceRestartTimerRef.current = null;
@@ -863,6 +913,8 @@ export default function LiveStudyRoom() {
 
       pc.oniceconnectionstatechange = handleConnectivityChange;
       pc.onconnectionstatechange = handleConnectivityChange;
+      pc.onicegatheringstatechange = handleConnectivityChange;
+      pc.onsignalingstatechange = handleConnectivityChange;
 
       return pc;
     },
@@ -1416,7 +1468,7 @@ export default function LiveStudyRoom() {
                 {copied ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4 text-slate-400" />}
               </button>
             </div>
-            <div className="flex items-center gap-3 text-sm text-slate-300">
+            <div className="flex items-center gap-2 sm:gap-3 text-sm text-slate-300">
               {iceSummary && (
                 <span className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-medium text-emerald-300">
                   {iceSummary.localType === 'relay' || iceSummary.remoteType === 'relay'
@@ -1424,11 +1476,58 @@ export default function LiveStudyRoom() {
                     : `Direct (${iceSummary.localType})`}
                 </span>
               )}
+              <button
+                type="button"
+                onClick={() => {
+                  if (!showIceDebug && pcRef.current) {
+                    inspectSelectedCandidatePair(pcRef.current);
+                  }
+                  setShowIceDebug((prev) => !prev);
+                }}
+                className="rounded-full border border-slate-700 bg-slate-900 px-2.5 py-0.5 text-[11px] font-medium text-slate-300 hover:border-indigo-500/50 hover:text-white transition-colors"
+              >
+                ICE: {iceStates.iceConnectionState}
+              </button>
               <span className="inline-flex items-center gap-1.5">
                 <Users className="w-4 h-4" /> {peerCount} participant{peerCount === 1 ? '' : 's'}
               </span>
             </div>
           </div>
+
+          {showIceDebug && (
+            <div className="mb-3 rounded-xl border border-slate-800 bg-slate-900/90 px-3.5 py-2.5 text-[11px] text-slate-300 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                <span>
+                  <strong className="text-slate-400">ICE:</strong> {iceStates.iceConnectionState}
+                </span>
+                <span>
+                  <strong className="text-slate-400">Conn:</strong> {iceStates.connectionState}
+                </span>
+                <span>
+                  <strong className="text-slate-400">Gather:</strong> {iceStates.iceGatheringState}
+                </span>
+                <span>
+                  <strong className="text-slate-400">Provider:</strong> {turnMetaRef.current.provider}
+                </span>
+                {iceSummary ? (
+                  <span>
+                    <strong className="text-slate-400">Pair:</strong> {iceSummary.localType}/{iceSummary.localProtocol}
+                    {iceSummary.relayProtocol ? `(${iceSummary.relayProtocol})` : ''} → {iceSummary.remoteType}/
+                    {iceSummary.remoteProtocol} ({Math.round((iceSummary.bytesSent + iceSummary.bytesReceived) / 1024)} KB)
+                  </span>
+                ) : (
+                  <span className="text-slate-500">Pair: negotiating...</span>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => pcRef.current && inspectSelectedCandidatePair(pcRef.current)}
+                className="rounded-md bg-slate-800 px-2 py-1 text-[11px] font-semibold text-indigo-300 hover:bg-slate-700"
+              >
+                Refresh Stats
+              </button>
+            </div>
+          )}
 
           {turnNotice && (
             <div className="mb-3 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-2 text-xs text-amber-200">

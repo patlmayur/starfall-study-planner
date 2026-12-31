@@ -151,8 +151,42 @@ async function fetchMeteredTurn() {
   }
 
   return {
-    provider: 'metered',
+    provider: 'metered-api',
     iceServers: [...STUN_SERVERS, ...servers],
+    ttlSeconds: 3600,
+  };
+}
+
+function getMeteredStaticTurn() {
+  const username = (process.env.METERED_TURN_USERNAME || process.env.TURN_USERNAME || '').trim();
+  const credential = (process.env.METERED_TURN_PASSWORD || process.env.METERED_TURN_CREDENTIAL || process.env.TURN_CREDENTIAL || '').trim();
+  const hasExplicitMetered = Boolean(
+    process.env.METERED_TURN_USERNAME ||
+    process.env.METERED_TURN_PASSWORD ||
+    process.env.METERED_TURN_CREDENTIAL ||
+    process.env.METERED_TURN_HOST
+  );
+  const host = (process.env.METERED_TURN_HOST || (hasExplicitMetered ? 'global.relay.metered.ca' : '')).trim();
+
+  if (!host || !username || !credential) return null;
+
+  const meteredUrls = [
+    `turn:${host}:80`,
+    `turn:${host}:80?transport=tcp`,
+    `turn:${host}:443`,
+    `turn:${host}:443?transport=tcp`,
+    `turns:${host}:443?transport=tcp`,
+  ];
+
+  const turnEntries = meteredUrls.map((u) => ({
+    urls: u,
+    username,
+    credential,
+  }));
+
+  return {
+    provider: 'metered-relay',
+    iceServers: [...STUN_SERVERS, { urls: 'stun:stun.relay.metered.ca:80' }, ...turnEntries],
     ttlSeconds: 3600,
   };
 }
@@ -262,8 +296,9 @@ export async function GET() {
   const errors = [];
 
   const providers = [
-    () => fetchCloudflareTurn(ttlSeconds),
     () => fetchMeteredTurn(),
+    () => getMeteredStaticTurn(),
+    () => fetchCloudflareTurn(ttlSeconds),
     () => generateCoturnHmacCredentials(ttlSeconds),
     () => fetchTwilioTurn(ttlSeconds),
     () => getServerStaticTurn(),
