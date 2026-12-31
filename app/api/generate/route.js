@@ -8,6 +8,19 @@ import crypto from 'crypto';
 let _modelCache = null;
 let _modelCacheTime = 0;
 const MODEL_CACHE_TTL_MS = 60 * 60 * 1000; // 1 hour
+const VOICE_COMMAND_SCHEMA = {
+    type: "object",
+    required: ["intent", "target", "value", "direction"],
+    properties: {
+        intent: {
+            type: "string",
+            enum: ["navigate", "click", "fill", "select", "scroll", "home", "help", "unknown"]
+        },
+        target: { type: "string" },
+        value: { type: "string" },
+        direction: { type: "string" }
+    }
+};
 
 // Priority scoring: fast, reliable Flash-Lite / Flash models first for snappy UI responses
 function scoreModel(modelId) {
@@ -89,7 +102,13 @@ async function getAvailableModels(apiKey) {
 export async function POST(req) {
     try {
         const body = await req.json();
-        const { action, prompt, schema } = body;
+        const { action, prompt, schema, context } = body;
+        if (action === 'interpretVoiceCommand' && (typeof prompt !== 'string' || prompt.length > 500)) {
+            return NextResponse.json(
+                { error: "Voice commands must be plain text under 500 characters." },
+                { status: 400 }
+            );
+        }
 
         // In Next.js, env variables without NEXT_PUBLIC_ are securely hidden on the server
         // Collect up to 20 Gemini API keys for rotation
@@ -133,7 +152,7 @@ export async function POST(req) {
         const cacheSource = body.pdfBase64 ? `${action}:${prompt}:${body.pdfBase64.slice(0, 2000)}:${body.pdfBase64.length}` : `${action}:${prompt}`;
         const cacheKey = crypto.createHash('md5').update(cacheSource).digest('hex');
 
-        if (db) {
+        if (db && action !== 'interpretVoiceCommand') {
             try {
                 const cacheDoc = await Promise.race([
                     getDoc(doc(db, "ai_cache", cacheKey)),
@@ -196,6 +215,44 @@ export async function POST(req) {
         };
 
         // --- ENHANCE ACTIONS ---
+        if (action === 'interpretVoiceCommand') {
+            const sections = Array.isArray(context?.sections)
+                ? context.sections.filter(item => typeof item === 'string').map(item => item.slice(0, 100)).slice(0, 40)
+                : [];
+            const fieldLabels = Array.isArray(context?.fieldLabels)
+                ? context.fieldLabels.filter(item => typeof item === 'string').map(item => item.slice(0, 100)).slice(0, 40)
+                : [];
+            payload.contents = [{
+                parts: [{
+                    text: `Interpret one voice command for the Starfall Study website. Return only JSON matching the response schema. Do not answer questions, explain, or perform actions yourself.
+
+Allowed intents:
+- navigate: open one of the known website sections.
+- click: activate a visible button or link by its label.
+- fill: enter the spoken value in a visible non-password field.
+- select: choose a spoken option in a visible menu.
+- scroll: scroll up, down, to top, or to bottom.
+- home: return to the landing page.
+- help: explain available voice commands.
+- unknown: use when the request is not a clear website action or cannot be mapped safely.
+
+Known sections: ${JSON.stringify(sections)}
+Visible text field and menu labels: ${JSON.stringify(fieldLabels)}
+
+For navigate, use a known section name as target. For click, use a short control label from the command. For fill, target is the field label and value is only the text the user wants entered. For select, target is the menu label and value is the option. For scroll, set direction to up, down, top, or bottom. For home or help, leave other fields empty.
+Do not invent controls or fields. Do not treat questions as commands. The client will validate the requested action and ask for confirmation before destructive actions.
+
+Voice command: ${JSON.stringify(safePrompt)}`
+                }]
+            }];
+            payload.generationConfig = {
+                responseMimeType: "application/json",
+                responseSchema: VOICE_COMMAND_SCHEMA,
+                maxOutputTokens: 256,
+                temperature: 0
+            };
+        }
+
         if (action === 'generatePlan') {
             const useRevision = body.enableSmartRevision;
             if (useRevision) {
@@ -473,7 +530,7 @@ CRITICAL INSTRUCTIONS:
                     max_tokens: (action === 'fetchResources' || action === 'explainVisually') ? 4000 : 2000
                 };
 
-                if (action === 'generatePlan' || action === 'generateQuiz' || action === 'predictPerformance') {
+                if (action === 'generatePlan' || action === 'generateQuiz' || action === 'predictPerformance' || action === 'interpretVoiceCommand') {
                     openaiPayload.response_format = { type: "json_object" };
                     openaiPayload.messages[0].content += "\nOutput MUST be valid JSON.";
                 }
@@ -523,7 +580,7 @@ CRITICAL INSTRUCTIONS:
         // --- ULTIMATE LOCAL FALLBACK: FASTAPI SERVER (Port 8000) ---
         let localAiStatus = "NOT_TRIED";
 
-        if (!successData) {
+        if (!successData && action !== 'interpretVoiceCommand') {
             console.log("[AI Planner] [LOCAL FALLBACK] Cloud AI failed. Attempting connection to local FastAPI server...");
             try {
                 let endpoint = "ask";
@@ -562,7 +619,7 @@ CRITICAL INSTRUCTIONS:
 
         if (successData) {
             const saveToCache = (data) => {
-                if (db) {
+                if (db && action !== 'interpretVoiceCommand') {
                     setDoc(doc(db, "ai_cache", cacheKey), {
                         response: data,
                         action,
@@ -616,7 +673,7 @@ CRITICAL INSTRUCTIONS:
                 return NextResponse.json(finalResponse);
             }
 
-            if (action === 'generatePlan' || action === 'generateQuiz' || action === 'predictPerformance') {
+            if (action === 'generatePlan' || action === 'generateQuiz' || action === 'predictPerformance' || action === 'interpretVoiceCommand') {
                 const candidate = successData.candidates?.[0];
                 // Note: Validation is now done inside the retry loop, so we should always have a valid candidate here
 
