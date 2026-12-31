@@ -9,6 +9,7 @@ const ICE_SERVERS = {
   iceServers: [
     { urls: 'stun:stun.l.google.com:19302' },
     { urls: 'stun:stun1.l.google.com:19302' },
+    { urls: 'stun:stun2.l.google.com:19302' },
     ...(process.env.NEXT_PUBLIC_TURN_URL
       ? [{
           urls: process.env.NEXT_PUBLIC_TURN_URL,
@@ -20,7 +21,24 @@ const ICE_SERVERS = {
   iceCandidatePoolSize: 10
 };
 
-const makeRoomCode = () => Math.random().toString(36).slice(2, 8).toUpperCase();
+// Avoid ambiguous characters like 0/O and 1/I
+const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const makeRoomCode = () => Array.from({ length: 6 }, () => CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)]).join('');
+const toPeerId = (code) => `starfall-study-room-${code}`;
+
+function createEmptyMediaStream() {
+  try {
+    const canvas = document.createElement('canvas');
+    canvas.width = 16;
+    canvas.height = 16;
+    const ctx = canvas.getContext('2d');
+    ctx?.fillRect(0, 0, 16, 16);
+    const stream = canvas.captureStream(1);
+    return stream;
+  } catch {
+    return new MediaStream();
+  }
+}
 
 export default function LiveStudyRoom() {
   const { isDark } = useContext(ThemeContext);
@@ -45,64 +63,47 @@ export default function LiveStudyRoom() {
   const localStreamRef = useRef(null);
   const remoteStreamRef = useRef(null);
   const peerRef = useRef(null);
-  const pollIntervalRef = useRef(null);
-  const pendingCandidatesRef = useRef([]);
-  const seenCandidateCountRef = useRef(0);
-  const answerSentRef = useRef(false);
+  const callRef = useRef(null);
+  const dataConnRef = useRef(null);
   const roleRef = useRef(null);
-  const activeRoomRef = useRef('');
-  const tabIdRef = useRef(null);
 
-  useEffect(() => {
-    if (!tabIdRef.current) {
-      tabIdRef.current = `tab_${Math.random().toString(36).slice(2, 10)}`;
+  const cleanupCall = useCallback((nextStatus = 'Create a room or join with a room code') => {
+    try {
+      if (dataConnRef.current?.open) {
+        dataConnRef.current.send({ type: 'leave', role: roleRef.current });
+      }
+    } catch {
+      // ignore send error on teardown
     }
-  }, []);
-
-  const stopPolling = useCallback(() => {
-    if (pollIntervalRef.current) {
-      clearInterval(pollIntervalRef.current);
-      pollIntervalRef.current = null;
-    }
-  }, []);
-
-  const leaveRoom = useCallback((cleanup = true) => {
-    stopPolling();
-    const roomToLeave = activeRoomRef.current;
-    const roleToLeave = roleRef.current;
-    if (cleanup && roomToLeave && roleToLeave) {
-      fetch('/api/rooms', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'leave', code: roomToLeave, role: roleToLeave })
-      }).catch(() => {});
-    }
-    pendingCandidatesRef.current = [];
-    seenCandidateCountRef.current = 0;
-    answerSentRef.current = false;
-    roleRef.current = null;
-    activeRoomRef.current = '';
-    peerRef.current?.close();
+    dataConnRef.current?.close();
+    dataConnRef.current = null;
+    callRef.current?.close();
+    callRef.current = null;
+    peerRef.current?.destroy();
     peerRef.current = null;
+
     localStreamRef.current?.getTracks().forEach(track => track.stop());
     localStreamRef.current = null;
     remoteStreamRef.current = null;
+    roleRef.current = null;
+
     if (localVideoRef.current) localVideoRef.current.srcObject = null;
     if (remoteVideoRef.current) remoteVideoRef.current.srcObject = null;
+
     setPeerCount(1);
     setRemoteName('Student 2');
     setMessages([]);
     setMediaNotice('');
     setHasLocalMedia(false);
     setActiveRoom('');
-    setStatus(cleanup ? 'Call ended' : 'Create a room or join with a room code');
-  }, [stopPolling]);
+    setStatus(nextStatus);
+  }, []);
 
   useEffect(() => {
-    return () => leaveRoom(false);
-  }, [leaveRoom]);
+    return () => cleanupCall('Create a room or join with a room code');
+  }, [cleanupCall]);
 
-  // Attach local & remote video previews once the active room UI mounts
+  // Attach local & remote video streams whenever the room UI mounts or updates
   useEffect(() => {
     if (activeRoom && localVideoRef.current && localStreamRef.current) {
       localVideoRef.current.srcObject = localStreamRef.current;
@@ -110,7 +111,12 @@ export default function LiveStudyRoom() {
     }
     if (activeRoom && remoteVideoRef.current && remoteStreamRef.current) {
       remoteVideoRef.current.srcObject = remoteStreamRef.current;
-      remoteVideoRef.current.play?.().catch(() => {});
+      remoteVideoRef.current.play?.().catch(() => {
+        if (remoteVideoRef.current) {
+          remoteVideoRef.current.muted = true;
+          remoteVideoRef.current.play?.().catch(() => {});
+        }
+      });
     }
   }, [activeRoom, hasLocalMedia, cameraOn, peerCount]);
 
@@ -132,21 +138,13 @@ export default function LiveStudyRoom() {
     }
 
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: true,
-        audio: true
-      });
+      const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
       localStreamRef.current = stream;
       setCameraOn(true);
       setMicOn(true);
       setHasLocalMedia(true);
-      if (localVideoRef.current) {
-        localVideoRef.current.srcObject = stream;
-        localVideoRef.current.play?.().catch(() => {});
-      }
       return stream;
     } catch (error) {
-      // Fallback 1: video-only (e.g., if microphone is missing or busy)
       try {
         const videoOnly = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
         localStreamRef.current = videoOnly;
@@ -154,13 +152,8 @@ export default function LiveStudyRoom() {
         setMicOn(false);
         setHasLocalMedia(true);
         setMediaNotice('Microphone unavailable — connected with camera & live chat.');
-        if (localVideoRef.current) {
-          localVideoRef.current.srcObject = videoOnly;
-          localVideoRef.current.play?.().catch(() => {});
-        }
         return videoOnly;
       } catch {
-        // Fallback 2: audio-only (e.g., if camera is missing or busy)
         try {
           const audioOnly = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
           localStreamRef.current = audioOnly;
@@ -175,11 +168,11 @@ export default function LiveStudyRoom() {
           setHasLocalMedia(false);
           const errName = fallbackErr?.name || error?.name;
           if (errName === 'NotAllowedError' || errName === 'PermissionDeniedError') {
-            setMediaNotice('Camera/mic permission denied — click the lock/camera icon in your browser address bar to allow access, then click Retry Camera.');
+            setMediaNotice('Camera/mic permission denied — allow access in your browser address bar, then click Retry Camera.');
           } else if (errName === 'NotReadableError' || errName === 'TrackStartError') {
-            setMediaNotice('Camera is busy in another app or tab. Close the other app/tab using the camera, then click Retry Camera.');
+            setMediaNotice('Camera is busy in another app/tab. Close it, then click Retry Camera.');
           } else {
-            setMediaNotice(`No camera/mic active (${errName || 'unavailable'}) — opened room in live chat / receive-only mode.`);
+            setMediaNotice(`No camera/mic active (${errName || 'unavailable'}) — opened in live chat / receive-only mode.`);
           }
           return null;
         }
@@ -187,293 +180,166 @@ export default function LiveStudyRoom() {
     }
   };
 
-  const addRemoteCandidate = async (peer, candidate) => {
-    if (!peer.remoteDescription) {
-      pendingCandidatesRef.current.push(candidate);
-      return;
+  const attachRemoteStream = useCallback((stream) => {
+    remoteStreamRef.current = stream;
+    if (remoteVideoRef.current) {
+      remoteVideoRef.current.srcObject = stream;
+      remoteVideoRef.current.play?.().catch(() => {
+        if (remoteVideoRef.current) {
+          remoteVideoRef.current.muted = true;
+          remoteVideoRef.current.play?.().catch(() => {});
+        }
+      });
     }
-    try {
-      await peer.addIceCandidate(new RTCIceCandidate(candidate));
-    } catch {
-      // Ignore stale ICE candidates
-    }
-  };
+    setPeerCount(2);
+    setStatus('Connected');
+  }, []);
 
-  const flushPendingCandidates = async (peer) => {
-    if (!peer.remoteDescription) return;
-    const candidates = pendingCandidatesRef.current.splice(0);
-    for (const candidate of candidates) {
-      try {
-        await peer.addIceCandidate(new RTCIceCandidate(candidate));
-      } catch {
-        // Ignore stale ICE candidates
+  const wireMediaCall = useCallback((call) => {
+    callRef.current = call;
+    call.on('stream', (remoteStream) => {
+      attachRemoteStream(remoteStream);
+    });
+    call.on('close', () => {
+      remoteStreamRef.current = null;
+      if (remoteVideoRef.current) remoteVideoRef.current.srcObject = null;
+      if (roleRef.current === 'host') {
+        setPeerCount(1);
+        setRemoteName('Student 2');
+        setStatus('Student left. Waiting for another student...');
       }
-    }
-  };
+    });
+    call.on('error', (err) => {
+      console.error('Call error:', err);
+    });
+  }, [attachRemoteStream]);
 
-  const createPeer = (stream) => {
-    if (peerRef.current) peerRef.current.close();
-    const peer = new RTCPeerConnection(ICE_SERVERS);
-    peerRef.current = peer;
-
-    if (stream) {
-      stream.getTracks().forEach(track => peer.addTrack(track, stream));
-    } else {
-      // Allow receiving video/audio from the peer even when this device has no local media on HTTP LAN
-      peer.addTransceiver('video', { direction: 'recvonly' });
-      peer.addTransceiver('audio', { direction: 'recvonly' });
-    }
-
-    peer.ontrack = (event) => {
-      const incoming = event.streams?.[0] || remoteStreamRef.current || new MediaStream();
-      if (!event.streams?.[0] && event.track) {
-        incoming.addTrack(event.track);
-      }
-      remoteStreamRef.current = incoming;
-      if (remoteVideoRef.current) {
-        remoteVideoRef.current.srcObject = incoming;
-        remoteVideoRef.current.play?.().catch(() => {
-          // If browser blocks unmuted autoplay, mute remote element so video still renders
-          if (remoteVideoRef.current) {
-            remoteVideoRef.current.muted = true;
-            remoteVideoRef.current.play?.().catch(() => {});
-          }
-        });
-      }
+  const wireDataConnection = useCallback((conn, myName) => {
+    dataConnRef.current = conn;
+    conn.on('open', () => {
       setPeerCount(2);
       setStatus('Connected');
-    };
-    peer.oniceconnectionstatechange = () => {
-      if (peer.iceConnectionState === 'connected' || peer.iceConnectionState === 'completed') {
-        setPeerCount(2);
-        setStatus('Connected');
-      }
-    };
-    peer.onconnectionstatechange = () => {
-      if (peer.connectionState === 'connected') {
-        setPeerCount(2);
-        setStatus('Connected');
-      } else if (peer.connectionState === 'disconnected') {
-        setPeerCount(1);
-        setStatus('Connection interrupted. Trying to reconnect...');
-      }
-    };
-    return peer;
-  };
-
-  const postSignal = async (payload) => {
-    const res = await fetch('/api/rooms', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload)
+      conn.send({ type: 'hello', name: myName });
     });
-    const data = await res.json();
-    if (!res.ok) {
-      throw new Error(data.message || 'Room signaling request failed.');
-    }
-    return data;
-  };
+    conn.on('data', (payload) => {
+      if (!payload || typeof payload !== 'object') return;
+      if (payload.type === 'hello' && payload.name) {
+        setRemoteName(payload.name);
+        setPeerCount(2);
+      } else if (payload.type === 'chat' && payload.message) {
+        setMessages(prev => [...prev, payload.message]);
+      } else if (payload.type === 'leave') {
+        if (payload.role === 'host' && roleRef.current === 'guest') {
+          cleanupCall('Host ended the study room.');
+        } else if (roleRef.current === 'host') {
+          remoteStreamRef.current = null;
+          if (remoteVideoRef.current) remoteVideoRef.current.srcObject = null;
+          setPeerCount(1);
+          setRemoteName('Student 2');
+          setStatus('Student left. Waiting for another student...');
+        }
+      }
+    });
+    conn.on('close', () => {
+      if (roleRef.current === 'host') {
+        setPeerCount(1);
+        setStatus('Student disconnected. Waiting...');
+      }
+    });
+  }, [cleanupCall]);
 
   const startRoom = async () => {
-    pendingCandidatesRef.current = [];
-    seenCandidateCountRef.current = 0;
-    answerSentRef.current = false;
-    setStatus('Creating study room...');
+    setStatus('Starting camera and study room...');
     try {
-      const code = makeRoomCode();
+      const { Peer } = await import('peerjs');
       const stream = await tryCreateLocalStream();
+      const myName = user?.displayName || user?.email || 'Student 1';
+      const code = makeRoomCode();
 
-      const hostName = user?.displayName || user?.email || 'Student 1';
-      await postSignal({
-        action: 'create',
-        code,
-        tabId: tabIdRef.current,
-        hostName
+      const peer = new Peer(toPeerId(code), {
+        config: ICE_SERVERS,
+        debug: 1
       });
-
-      const peer = createPeer(stream);
+      peerRef.current = peer;
       roleRef.current = 'host';
-      activeRoomRef.current = code;
-      setActiveRoom(code);
-      setRoomCode(code);
-      setStatus('Waiting for another student...');
 
-      peer.onicecandidate = (event) => {
-        if (!event.candidate) return;
-        postSignal({
-          action: 'candidate',
-          code,
-          role: 'host',
-          candidate: event.candidate.toJSON()
-        }).catch(() => {});
-      };
-
-      const offer = await peer.createOffer();
-      await peer.setLocalDescription(offer);
-      await postSignal({
-        action: 'offer',
-        code,
-        offer: { type: offer.type, sdp: offer.sdp }
+      peer.on('open', () => {
+        setActiveRoom(code);
+        setRoomCode(code);
+        setStatus('Waiting for another student...');
       });
 
-      stopPolling();
-      pollIntervalRef.current = setInterval(async () => {
-        try {
-          const res = await fetch(`/api/rooms?code=${encodeURIComponent(code)}`);
-          if (!res.ok) return;
-          const { room } = await res.json();
-          if (!room) return;
+      peer.on('connection', (conn) => {
+        wireDataConnection(conn, myName);
+      });
 
-          if (Array.isArray(room.messages)) setMessages(room.messages);
-          if (room.guestName) {
-            setRemoteName(room.guestName);
-            setPeerCount(2);
-          }
+      peer.on('call', (incomingCall) => {
+        const answerStream = localStreamRef.current || createEmptyMediaStream();
+        incomingCall.answer(answerStream);
+        wireMediaCall(incomingCall);
+      });
 
-          if (room.answer && !peer.currentRemoteDescription) {
-            await peer.setRemoteDescription(new RTCSessionDescription(room.answer));
-            await flushPendingCandidates(peer);
-            setStatus(room.status === 'connected' ? 'Connected' : 'Connecting peer...');
-          }
-
-          const remoteCandidates = room.guestCandidates || [];
-          while (seenCandidateCountRef.current < remoteCandidates.length) {
-            const candidate = remoteCandidates[seenCandidateCountRef.current];
-            seenCandidateCountRef.current += 1;
-            await addRemoteCandidate(peer, candidate);
-          }
-        } catch {
-          // Retry on next poll tick
+      peer.on('error', (err) => {
+        console.error('Host Peer error:', err);
+        if (err.type === 'unavailable-id') {
+          cleanupCall('Room ID conflict. Click Create study room again.');
+        } else {
+          setStatus(err.message || 'Signaling error. Check your internet connection.');
         }
-      }, 750);
-    } catch (error) {
-      leaveRoom(false);
-      setStatus(error?.message || 'Unable to start the room.');
+      });
+
+      // Keep reference to stream if peer opens after
+      if (stream) localStreamRef.current = stream;
+    } catch (err) {
+      cleanupCall(err?.message || 'Unable to create study room.');
     }
   };
 
   const joinRoom = async () => {
     const code = roomCode.trim().toUpperCase();
-    if (!code) {
-      setStatus('Enter a room code to join.');
+    if (!code || code.length < 4) {
+      setStatus('Enter a valid room code to join.');
       return;
     }
-    pendingCandidatesRef.current = [];
-    seenCandidateCountRef.current = 0;
-    answerSentRef.current = false;
-    setStatus('Joining room...');
-
+    setStatus('Connecting to study room...');
     try {
-      const checkRes = await fetch(`/api/rooms?code=${encodeURIComponent(code)}`);
-      if (!checkRes.ok) {
-        const errData = await checkRes.json().catch(() => ({}));
-        setStatus(errData.message || 'Room not found.');
-        return;
-      }
-      const { room: existingRoom } = await checkRes.json();
-      if (existingRoom.hostTabId && existingRoom.hostTabId === tabIdRef.current) {
-        setStatus('You are already hosting this room in this tab.');
-        setActiveRoom(code);
-        return;
-      }
-
+      const { Peer } = await import('peerjs');
       const stream = await tryCreateLocalStream();
+      const myName = user?.displayName || user?.email || 'Student 2';
 
-      const guestName = user?.displayName || user?.email || 'Student 2';
-      await postSignal({
-        action: 'join',
-        code,
-        tabId: tabIdRef.current,
-        guestName
+      const peer = new Peer({
+        config: ICE_SERVERS,
+        debug: 1
       });
-
-      const peer = createPeer(stream);
+      peerRef.current = peer;
       roleRef.current = 'guest';
-      activeRoomRef.current = code;
-      setRemoteName(existingRoom.hostName || 'Host');
-      setPeerCount(2);
-      setActiveRoom(code);
-      setStatus('Connected to room');
 
-      peer.onicecandidate = (event) => {
-        if (!event.candidate) return;
-        postSignal({
-          action: 'candidate',
-          code,
-          role: 'guest',
-          candidate: event.candidate.toJSON()
-        }).catch(() => {});
-      };
+      peer.on('open', () => {
+        const hostPeerId = toPeerId(code);
+        setActiveRoom(code);
+        setRemoteName('Host');
+        setStatus('Connecting to host...');
 
-      const syncRoomState = async () => {
-        try {
-          const res = await fetch(`/api/rooms?code=${encodeURIComponent(code)}`);
-          if (!res.ok) {
-            return;
-          }
-          const { room } = await res.json();
-          if (!room) return;
-          if (room.ended) {
-            leaveRoom(false);
-            setStatus('Host ended the study room.');
-            return;
-          }
+        const conn = peer.connect(hostPeerId, { reliable: true });
+        wireDataConnection(conn, myName);
 
-          if (Array.isArray(room.messages)) setMessages(room.messages);
-
-          if (room.offer && !peer.currentRemoteDescription) {
-            await peer.setRemoteDescription(new RTCSessionDescription(room.offer));
-            await flushPendingCandidates(peer);
-            if (!answerSentRef.current) {
-              answerSentRef.current = true;
-              const answer = await peer.createAnswer();
-              await peer.setLocalDescription(answer);
-              await postSignal({
-                action: 'answer',
-                code,
-                answer: { type: answer.type, sdp: answer.sdp }
-              });
-            }
-          }
-
-          const remoteCandidates = room.hostCandidates || [];
-          while (seenCandidateCountRef.current < remoteCandidates.length) {
-            const candidate = remoteCandidates[seenCandidateCountRef.current];
-            seenCandidateCountRef.current += 1;
-            await addRemoteCandidate(peer, candidate);
-          }
-        } catch {
-          // Retry on next poll tick
+        const outboundStream = stream || createEmptyMediaStream();
+        const mediaCall = peer.call(hostPeerId, outboundStream);
+        if (mediaCall) {
+          wireMediaCall(mediaCall);
         }
-      };
-
-      await syncRoomState();
-      stopPolling();
-      pollIntervalRef.current = setInterval(syncRoomState, 750);
-    } catch (error) {
-      leaveRoom(false);
-      setStatus(error?.message || 'Unable to join the room.');
-    }
-  };
-
-  const sendMessage = async (e) => {
-    e.preventDefault();
-    const text = chatInput.trim();
-    if (!text || !activeRoom) return;
-    setChatInput('');
-    try {
-      const sender = user?.displayName || user?.email || (roleRef.current === 'host' ? 'Host' : 'Student');
-      const { message } = await postSignal({
-        action: 'message',
-        code: activeRoom,
-        sender,
-        text
       });
-      if (message) {
-        setMessages(prev => [...prev, message]);
-      }
-    } catch {
-      // ignore transient error
+
+      peer.on('error', (err) => {
+        console.error('Guest Peer error:', err);
+        if (err.type === 'peer-unavailable') {
+          cleanupCall('Room not found or host is offline. Check the room code and try again.');
+        } else {
+          setStatus(err.message || 'Unable to connect to the room.');
+        }
+      });
+    } catch (err) {
+      cleanupCall(err?.message || 'Unable to join the room.');
     }
   };
 
@@ -481,16 +347,34 @@ export default function LiveStudyRoom() {
     localStreamRef.current?.getTracks().forEach(track => track.stop());
     localStreamRef.current = null;
     const stream = await tryCreateLocalStream();
-    if (stream && peerRef.current) {
-      const senders = peerRef.current.getSenders();
+    if (stream && callRef.current?.peerConnection) {
+      const pc = callRef.current.peerConnection;
+      const senders = pc.getSenders();
       stream.getTracks().forEach(track => {
-        const existingSender = senders.find(s => s.track?.kind === track.kind || (!s.track && s));
+        const existingSender = senders.find(s => s.track?.kind === track.kind || !s.track);
         if (existingSender) {
           existingSender.replaceTrack(track).catch(() => {});
         } else {
-          peerRef.current.addTrack(track, stream);
+          pc.addTrack(track, stream);
         }
       });
+    }
+  };
+
+  const sendMessage = (e) => {
+    e.preventDefault();
+    const text = chatInput.trim();
+    if (!text || !activeRoom) return;
+    const msg = {
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      sender: user?.displayName || user?.email || (roleRef.current === 'host' ? 'Host' : 'Student'),
+      text,
+      time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+    };
+    setChatInput('');
+    setMessages(prev => [...prev, msg]);
+    if (dataConnRef.current?.open) {
+      dataConnRef.current.send({ type: 'chat', message: msg });
     }
   };
 
@@ -529,7 +413,7 @@ export default function LiveStudyRoom() {
               <Users className="w-7 h-7 text-rose-500 mb-4" />
               <label className="block text-lg font-bold mb-3">Join with room code</label>
               <div className="flex gap-2">
-                <input value={roomCode} onChange={e => setRoomCode(e.target.value.toUpperCase())} placeholder="ABC123" maxLength={6} className={`min-w-0 flex-1 px-4 py-3 rounded-xl border outline-none focus:ring-2 focus:ring-indigo-500/40 ${isDark ? 'bg-slate-950 text-white border-slate-700' : 'bg-white text-slate-900 border-slate-200'}`} />
+                <input value={roomCode} onChange={e => setRoomCode(e.target.value.toUpperCase())} placeholder="ABC234" maxLength={6} className={`min-w-0 flex-1 px-4 py-3 rounded-xl border outline-none focus:ring-2 focus:ring-indigo-500/40 ${isDark ? 'bg-slate-950 text-white border-slate-700' : 'bg-white text-slate-900 border-slate-200'}`} />
                 <button onClick={joinRoom} disabled={roomCode.length < 6} className="px-5 py-3 rounded-xl bg-rose-600 text-white font-bold disabled:opacity-40">Join</button>
               </div>
             </div>
@@ -617,7 +501,7 @@ export default function LiveStudyRoom() {
               </div>
             </div>
 
-            {/* Live Study Room Chat (works across all ports/HTTP/HTTPS) */}
+            {/* Live Study Room Chat */}
             <div className="rounded-2xl border border-slate-800 bg-slate-900/90 p-3 flex flex-col h-64 lg:h-auto lg:min-h-[220px]">
               <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-400 pb-2 border-b border-slate-800">
                 <MessageSquare className="w-3.5 h-3.5 text-indigo-400" /> Room Chat
@@ -661,7 +545,7 @@ export default function LiveStudyRoom() {
             <button onClick={toggleCamera} disabled={!hasLocalMedia} title={cameraOn ? 'Turn camera off' : 'Turn camera on'} className={`w-12 h-12 rounded-full flex items-center justify-center disabled:opacity-40 ${cameraOn ? 'bg-slate-700 text-white' : 'bg-amber-500 text-slate-950'}`}>
               {cameraOn ? <Video className="w-5 h-5" /> : <VideoOff className="w-5 h-5" />}
             </button>
-            <button onClick={() => leaveRoom(true)} title="Leave call" className="w-12 h-12 rounded-full flex items-center justify-center bg-rose-600 text-white">
+            <button onClick={() => cleanupCall('Call ended')} title="Leave call" className="w-12 h-12 rounded-full flex items-center justify-center bg-rose-600 text-white">
               <PhoneOff className="w-5 h-5" />
             </button>
           </div>
