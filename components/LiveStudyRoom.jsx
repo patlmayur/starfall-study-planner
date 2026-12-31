@@ -55,6 +55,7 @@ export default function LiveStudyRoom() {
   const [hasLocalMedia, setHasLocalMedia] = useState(false);
   const [remoteAudioMuted, setRemoteAudioMuted] = useState(false);
   const [autoplayBlocked, setAutoplayBlocked] = useState(false);
+  const [remoteHasAudio, setRemoteHasAudio] = useState(true);
   const [copied, setCopied] = useState(false);
   const [peerCount, setPeerCount] = useState(1);
   const [messages, setMessages] = useState([]);
@@ -62,6 +63,7 @@ export default function LiveStudyRoom() {
 
   const localVideoRef = useRef(null);
   const remoteVideoRef = useRef(null);
+  const remoteAudioRef = useRef(null);
   const localStreamRef = useRef(null);
   const remoteStreamRef = useRef(null);
   const peerRef = useRef(null);
@@ -92,6 +94,7 @@ export default function LiveStudyRoom() {
 
     if (localVideoRef.current) localVideoRef.current.srcObject = null;
     if (remoteVideoRef.current) remoteVideoRef.current.srcObject = null;
+    if (remoteAudioRef.current) remoteAudioRef.current.srcObject = null;
 
     setPeerCount(1);
     setRemoteName('Student 2');
@@ -100,40 +103,52 @@ export default function LiveStudyRoom() {
     setHasLocalMedia(false);
     setRemoteAudioMuted(false);
     setAutoplayBlocked(false);
+    setRemoteHasAudio(true);
     userMutedRemoteRef.current = false;
     setActiveRoom('');
     setStatus(nextStatus);
   }, []);
 
-  const playRemoteElement = useCallback((el, stream) => {
-    if (!el || !stream) return;
-    if (el.srcObject !== stream) {
-      el.srcObject = stream;
+  const playRemoteElement = useCallback((videoEl, stream) => {
+    if (!stream) return;
+    if (videoEl) {
+      if (videoEl.srcObject !== stream) {
+        videoEl.srcObject = stream;
+      }
+      videoEl.muted = true;
+      videoEl.play?.().catch(() => {});
     }
-    el.muted = userMutedRemoteRef.current;
-    el.volume = 1;
-    el.play?.()
-      .then(() => {
-        if (!userMutedRemoteRef.current) {
-          setAutoplayBlocked(false);
-        }
-      })
-      .catch(() => {
-        el.muted = true;
-        setAutoplayBlocked(true);
-        el.play?.().catch(() => {});
-      });
+
+    const audioTracks = stream.getAudioTracks();
+    setRemoteHasAudio(audioTracks.length > 0);
+    const audioEl = remoteAudioRef.current;
+    if (audioEl && audioTracks.length > 0) {
+      const audioStream = new MediaStream(audioTracks);
+      audioEl.srcObject = audioStream;
+      audioEl.muted = userMutedRemoteRef.current;
+      audioEl.volume = 1;
+      audioEl.play?.()
+        .then(() => {
+          if (!userMutedRemoteRef.current) {
+            setAutoplayBlocked(false);
+          }
+        })
+        .catch(() => {
+          audioEl.muted = true;
+          setAutoplayBlocked(true);
+        });
+    }
   }, []);
 
   const unmuteRemoteAudio = useCallback(() => {
     userMutedRemoteRef.current = false;
     setRemoteAudioMuted(false);
     setAutoplayBlocked(false);
-    const el = remoteVideoRef.current;
-    if (el) {
-      el.muted = false;
-      el.volume = 1;
-      el.play?.().catch(() => {});
+    const audioEl = remoteAudioRef.current;
+    if (audioEl) {
+      audioEl.muted = false;
+      audioEl.volume = 1;
+      audioEl.play?.().catch(() => {});
     }
   }, []);
 
@@ -142,13 +157,13 @@ export default function LiveStudyRoom() {
     userMutedRemoteRef.current = nextMuted;
     setRemoteAudioMuted(nextMuted);
     setAutoplayBlocked(false);
-    const el = remoteVideoRef.current;
-    if (el) {
-      el.muted = nextMuted;
+    const audioEl = remoteAudioRef.current;
+    if (audioEl) {
+      audioEl.muted = nextMuted;
       if (!nextMuted) {
-        el.volume = 1;
-        el.play?.().catch(() => {
-          el.muted = true;
+        audioEl.volume = 1;
+        audioEl.play?.().catch(() => {
+          audioEl.muted = true;
           setAutoplayBlocked(true);
         });
       }
@@ -549,7 +564,8 @@ export default function LiveStudyRoom() {
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
             <div className="lg:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="relative aspect-video rounded-2xl overflow-hidden bg-slate-900">
-                <video ref={remoteVideoRef} autoPlay playsInline className="w-full h-full object-cover" />
+                <video ref={remoteVideoRef} autoPlay muted playsInline className="w-full h-full object-cover" />
+                <audio ref={remoteAudioRef} autoPlay playsInline className="hidden" />
                 {autoplayBlocked && (
                   <button
                     type="button"
@@ -558,6 +574,11 @@ export default function LiveStudyRoom() {
                   >
                     <Volume2 className="w-3.5 h-3.5" /> Tap to unmute audio
                   </button>
+                )}
+                {!remoteHasAudio && peerCount > 1 && (
+                  <span className="absolute top-3 left-3 inline-flex items-center gap-1 rounded-full bg-black/70 px-2.5 py-1 text-[11px] text-amber-300">
+                    <MicOff className="w-3 h-3" /> Partner mic unavailable
+                  </span>
                 )}
                 <span className="absolute bottom-3 left-3 px-2.5 py-1 rounded-lg bg-black/60 text-xs text-white">{remoteName}</span>
               </div>
