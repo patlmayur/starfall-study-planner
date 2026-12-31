@@ -63,7 +63,21 @@ export async function GET(req) {
   }
 
   const store = getStore();
-  const room = store[code];
+  let room = store[code];
+  if (!room) {
+    // Re-read disk store in case another worker process created/updated the room
+    try {
+      if (fs.existsSync(STORE_FILE)) {
+        const disk = JSON.parse(fs.readFileSync(STORE_FILE, 'utf8')) || {};
+        if (disk[code]) {
+          store[code] = disk[code];
+          room = disk[code];
+        }
+      }
+    } catch {
+      // ignore disk read error
+    }
+  }
   if (!room) {
     return NextResponse.json({ message: 'Room not found or expired.' }, { status: 404, headers: corsHeaders });
   }
