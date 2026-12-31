@@ -4,6 +4,7 @@ import path from 'path';
 import { NextResponse } from 'next/server';
 
 const ROOM_TTL_MS = 2 * 60 * 60 * 1000; // 2 hours
+const ENDED_TTL_MS = 60 * 1000; // keep ended flag for 60s so guest sees clean end
 const STORE_FILE = path.join(os.tmpdir(), 'starfall-study-rooms.json');
 
 const corsHeaders = {
@@ -12,31 +13,41 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'Content-Type',
 };
 
-function loadStore() {
-  const now = Date.now();
-  let raw = {};
-  try {
-    if (fs.existsSync(STORE_FILE)) {
-      raw = JSON.parse(fs.readFileSync(STORE_FILE, 'utf8')) || {};
+function getStore() {
+  if (!globalThis.__starfallRoomsStore) {
+    let initial = {};
+    try {
+      if (fs.existsSync(STORE_FILE)) {
+        initial = JSON.parse(fs.readFileSync(STORE_FILE, 'utf8')) || {};
+      }
+    } catch {
+      initial = {};
     }
-  } catch {
-    raw = {};
+    globalThis.__starfallRoomsStore = initial;
   }
 
-  const cleaned = {};
-  for (const [code, room] of Object.entries(raw)) {
-    if (room && now - (room.updatedAt || 0) <= ROOM_TTL_MS) {
-      cleaned[code] = room;
+  const now = Date.now();
+  const store = globalThis.__starfallRoomsStore;
+  for (const [code, room] of Object.entries(store)) {
+    if (!room) {
+      delete store[code];
+      continue;
+    }
+    const age = now - (room.updatedAt || 0);
+    if ((room.ended && age > ENDED_TTL_MS) || age > ROOM_TTL_MS) {
+      delete store[code];
     }
   }
-  return cleaned;
+  return store;
 }
 
-function saveStore(storeObj) {
+function persistStore(store) {
   try {
-    fs.writeFileSync(STORE_FILE, JSON.stringify(storeObj), 'utf8');
+    const tmpFile = `${STORE_FILE}.${process.pid}.tmp`;
+    fs.writeFileSync(tmpFile, JSON.stringify(store), 'utf8');
+    fs.renameSync(tmpFile, STORE_FILE);
   } catch (err) {
-    console.error('[api/rooms] Failed to persist rooms:', err.message);
+    console.error('[api/rooms] Persist error:', err.message);
   }
 }
 
@@ -51,7 +62,7 @@ export async function GET(req) {
     return NextResponse.json({ message: 'Room code is required.' }, { status: 400, headers: corsHeaders });
   }
 
-  const store = loadStore();
+  const store = getStore();
   const room = store[code];
   if (!room) {
     return NextResponse.json({ message: 'Room not found or expired.' }, { status: 404, headers: corsHeaders });
@@ -69,7 +80,7 @@ export async function POST(req) {
       return NextResponse.json({ message: 'Invalid room code.' }, { status: 400, headers: corsHeaders });
     }
 
-    const store = loadStore();
+    const store = getStore();
 
     if (action === 'create') {
       const room = {
@@ -79,6 +90,7 @@ export async function POST(req) {
         guestTabId: null,
         guestName: null,
         status: 'waiting',
+        ended: false,
         offer: null,
         answer: null,
         hostCandidates: [],
@@ -88,13 +100,13 @@ export async function POST(req) {
         updatedAt: Date.now(),
       };
       store[code] = room;
-      saveStore(store);
+      persistStore(store);
       return NextResponse.json({ room }, { headers: corsHeaders });
     }
 
     const room = store[code];
-    if (!room) {
-      return NextResponse.json({ message: 'Room not found or expired.' }, { status: 404, headers: corsHeaders });
+    if (!room || room.ended) {
+      return NextResponse.json({ message: 'Room not found or ended.' }, { status: 404, headers: corsHeaders });
     }
 
     room.updatedAt = Date.now();
@@ -108,30 +120,33 @@ export async function POST(req) {
       room.status = 'connected';
       room.answer = null;
       room.guestCandidates = [];
-      saveStore(store);
+      persistStore(store);
       return NextResponse.json({ room }, { headers: corsHeaders });
     }
 
     if (action === 'offer') {
       room.offer = body.offer;
-      saveStore(store);
+      persistStore(store);
       return NextResponse.json({ ok: true }, { headers: corsHeaders });
     }
 
     if (action === 'answer') {
       room.answer = body.answer;
       room.status = 'connected';
-      saveStore(store);
+      persistStore(store);
       return NextResponse.json({ ok: true }, { headers: corsHeaders });
     }
 
     if (action === 'candidate') {
-      if (body.role === 'host' && body.candidate) {
-        room.hostCandidates.push(body.candidate);
-      } else if (body.role === 'guest' && body.candidate) {
-        room.guestCandidates.push(body.candidate);
+      const list = Array.isArray(body.candidates)
+        ? body.candidates
+        : (body.candidate ? [body.candidate] : []);
+      if (body.role === 'host') {
+        room.hostCandidates.push(...list);
+      } else if (body.role === 'guest') {
+        room.guestCandidates.push(...list);
       }
-      saveStore(store);
+      persistStore(store);
       return NextResponse.json({ ok: true }, { headers: corsHeaders });
     }
 
@@ -148,13 +163,14 @@ export async function POST(req) {
       };
       room.messages.push(msg);
       if (room.messages.length > 100) room.messages = room.messages.slice(-100);
-      saveStore(store);
+      persistStore(store);
       return NextResponse.json({ message: msg }, { headers: corsHeaders });
     }
 
     if (action === 'leave') {
       if (body.role === 'host') {
-        delete store[code];
+        room.ended = true;
+        room.status = 'ended';
       } else {
         room.guestTabId = null;
         room.guestName = null;
@@ -162,7 +178,7 @@ export async function POST(req) {
         room.guestCandidates = [];
         room.status = 'waiting';
       }
-      saveStore(store);
+      persistStore(store);
       return NextResponse.json({ ok: true }, { headers: corsHeaders });
     }
 

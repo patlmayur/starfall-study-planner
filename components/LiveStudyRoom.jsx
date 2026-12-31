@@ -405,18 +405,28 @@ export default function LiveStudyRoom() {
         }).catch(() => {});
       };
 
+      let missCount = 0;
       const syncRoomState = async () => {
         try {
           const res = await fetch(`/api/rooms?code=${encodeURIComponent(code)}`);
           if (!res.ok) {
             if (res.status === 404) {
-              leaveRoom(false);
-              setStatus('Host ended the study room.');
+              missCount += 1;
+              if (missCount >= 4) {
+                leaveRoom(false);
+                setStatus('Host ended the study room.');
+              }
             }
             return;
           }
+          missCount = 0;
           const { room } = await res.json();
           if (!room) return;
+          if (room.ended) {
+            leaveRoom(false);
+            setStatus('Host ended the study room.');
+            return;
+          }
 
           if (Array.isArray(room.messages)) setMessages(room.messages);
 
