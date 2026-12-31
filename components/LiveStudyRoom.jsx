@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { Mic, MicOff, Video, VideoOff, PhoneOff, Copy, Check, Users, Send, MessageSquare, ExternalLink } from 'lucide-react';
+import { Mic, MicOff, Video, VideoOff, PhoneOff, Copy, Check, Users, Send, MessageSquare, ExternalLink, Volume2, VolumeX } from 'lucide-react';
 import { ThemeContext } from './ThemeContext';
 import { useAuth } from './AuthProvider';
 
@@ -53,6 +53,8 @@ export default function LiveStudyRoom() {
   const [micOn, setMicOn] = useState(true);
   const [cameraOn, setCameraOn] = useState(true);
   const [hasLocalMedia, setHasLocalMedia] = useState(false);
+  const [remoteAudioMuted, setRemoteAudioMuted] = useState(false);
+  const [autoplayBlocked, setAutoplayBlocked] = useState(false);
   const [copied, setCopied] = useState(false);
   const [peerCount, setPeerCount] = useState(1);
   const [messages, setMessages] = useState([]);
@@ -66,6 +68,7 @@ export default function LiveStudyRoom() {
   const callRef = useRef(null);
   const dataConnRef = useRef(null);
   const roleRef = useRef(null);
+  const userMutedRemoteRef = useRef(false);
 
   const cleanupCall = useCallback((nextStatus = 'Create a room or join with a room code') => {
     try {
@@ -95,9 +98,73 @@ export default function LiveStudyRoom() {
     setMessages([]);
     setMediaNotice('');
     setHasLocalMedia(false);
+    setRemoteAudioMuted(false);
+    setAutoplayBlocked(false);
+    userMutedRemoteRef.current = false;
     setActiveRoom('');
     setStatus(nextStatus);
   }, []);
+
+  const playRemoteElement = useCallback((el, stream) => {
+    if (!el || !stream) return;
+    if (el.srcObject !== stream) {
+      el.srcObject = stream;
+    }
+    el.muted = userMutedRemoteRef.current;
+    el.volume = 1;
+    el.play?.()
+      .then(() => {
+        if (!userMutedRemoteRef.current) {
+          setAutoplayBlocked(false);
+        }
+      })
+      .catch(() => {
+        el.muted = true;
+        setAutoplayBlocked(true);
+        el.play?.().catch(() => {});
+      });
+  }, []);
+
+  const unmuteRemoteAudio = useCallback(() => {
+    userMutedRemoteRef.current = false;
+    setRemoteAudioMuted(false);
+    setAutoplayBlocked(false);
+    const el = remoteVideoRef.current;
+    if (el) {
+      el.muted = false;
+      el.volume = 1;
+      el.play?.().catch(() => {});
+    }
+  }, []);
+
+  const toggleRemoteAudio = () => {
+    const nextMuted = !remoteAudioMuted;
+    userMutedRemoteRef.current = nextMuted;
+    setRemoteAudioMuted(nextMuted);
+    setAutoplayBlocked(false);
+    const el = remoteVideoRef.current;
+    if (el) {
+      el.muted = nextMuted;
+      if (!nextMuted) {
+        el.volume = 1;
+        el.play?.().catch(() => {
+          el.muted = true;
+          setAutoplayBlocked(true);
+        });
+      }
+    }
+  };
+
+  useEffect(() => {
+    if (!autoplayBlocked) return;
+    const unlock = () => unmuteRemoteAudio();
+    window.addEventListener('pointerdown', unlock, { once: true });
+    window.addEventListener('keydown', unlock, { once: true });
+    return () => {
+      window.removeEventListener('pointerdown', unlock);
+      window.removeEventListener('keydown', unlock);
+    };
+  }, [autoplayBlocked, unmuteRemoteAudio]);
 
   useEffect(() => {
     return () => cleanupCall('Create a room or join with a room code');
@@ -106,19 +173,15 @@ export default function LiveStudyRoom() {
   // Attach local & remote video streams whenever the room UI mounts or updates
   useEffect(() => {
     if (activeRoom && localVideoRef.current && localStreamRef.current) {
-      localVideoRef.current.srcObject = localStreamRef.current;
+      if (localVideoRef.current.srcObject !== localStreamRef.current) {
+        localVideoRef.current.srcObject = localStreamRef.current;
+      }
       localVideoRef.current.play?.().catch(() => {});
     }
     if (activeRoom && remoteVideoRef.current && remoteStreamRef.current) {
-      remoteVideoRef.current.srcObject = remoteStreamRef.current;
-      remoteVideoRef.current.play?.().catch(() => {
-        if (remoteVideoRef.current) {
-          remoteVideoRef.current.muted = true;
-          remoteVideoRef.current.play?.().catch(() => {});
-        }
-      });
+      playRemoteElement(remoteVideoRef.current, remoteStreamRef.current);
     }
-  }, [activeRoom, hasLocalMedia, cameraOn, peerCount]);
+  }, [activeRoom, hasLocalMedia, cameraOn, peerCount, playRemoteElement]);
 
   const tryCreateLocalStream = async () => {
     setMediaNotice('');
@@ -137,8 +200,14 @@ export default function LiveStudyRoom() {
       return null;
     }
 
+    const audioConstraints = {
+      echoCancellation: true,
+      noiseSuppression: true,
+      autoGainControl: true
+    };
+
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+      const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: audioConstraints });
       localStreamRef.current = stream;
       setCameraOn(true);
       setMicOn(true);
@@ -155,7 +224,7 @@ export default function LiveStudyRoom() {
         return videoOnly;
       } catch {
         try {
-          const audioOnly = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+          const audioOnly = await navigator.mediaDevices.getUserMedia({ audio: audioConstraints, video: false });
           localStreamRef.current = audioOnly;
           setCameraOn(false);
           setMicOn(true);
@@ -183,17 +252,11 @@ export default function LiveStudyRoom() {
   const attachRemoteStream = useCallback((stream) => {
     remoteStreamRef.current = stream;
     if (remoteVideoRef.current) {
-      remoteVideoRef.current.srcObject = stream;
-      remoteVideoRef.current.play?.().catch(() => {
-        if (remoteVideoRef.current) {
-          remoteVideoRef.current.muted = true;
-          remoteVideoRef.current.play?.().catch(() => {});
-        }
-      });
+      playRemoteElement(remoteVideoRef.current, stream);
     }
     setPeerCount(2);
     setStatus('Connected');
-  }, []);
+  }, [playRemoteElement]);
 
   const wireMediaCall = useCallback((call) => {
     callRef.current = call;
@@ -487,6 +550,15 @@ export default function LiveStudyRoom() {
             <div className="lg:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="relative aspect-video rounded-2xl overflow-hidden bg-slate-900">
                 <video ref={remoteVideoRef} autoPlay playsInline className="w-full h-full object-cover" />
+                {autoplayBlocked && (
+                  <button
+                    type="button"
+                    onClick={unmuteRemoteAudio}
+                    className="absolute top-3 right-3 inline-flex items-center gap-1.5 rounded-full bg-amber-500 px-3 py-1.5 text-xs font-bold text-slate-950 shadow-lg hover:bg-amber-400 transition-colors"
+                  >
+                    <Volume2 className="w-3.5 h-3.5" /> Tap to unmute audio
+                  </button>
+                )}
                 <span className="absolute bottom-3 left-3 px-2.5 py-1 rounded-lg bg-black/60 text-xs text-white">{remoteName}</span>
               </div>
               <div className="relative aspect-video rounded-2xl overflow-hidden bg-slate-900">
@@ -544,6 +616,9 @@ export default function LiveStudyRoom() {
             </button>
             <button onClick={toggleCamera} disabled={!hasLocalMedia} title={cameraOn ? 'Turn camera off' : 'Turn camera on'} className={`w-12 h-12 rounded-full flex items-center justify-center disabled:opacity-40 ${cameraOn ? 'bg-slate-700 text-white' : 'bg-amber-500 text-slate-950'}`}>
               {cameraOn ? <Video className="w-5 h-5" /> : <VideoOff className="w-5 h-5" />}
+            </button>
+            <button onClick={toggleRemoteAudio} title={remoteAudioMuted || autoplayBlocked ? 'Unmute partner audio' : 'Mute partner audio'} className={`w-12 h-12 rounded-full flex items-center justify-center ${remoteAudioMuted || autoplayBlocked ? 'bg-amber-500 text-slate-950' : 'bg-slate-700 text-white'}`}>
+              {remoteAudioMuted || autoplayBlocked ? <VolumeX className="w-5 h-5" /> : <Volume2 className="w-5 h-5" />}
             </button>
             <button onClick={() => cleanupCall('Call ended')} title="Leave call" className="w-12 h-12 rounded-full flex items-center justify-center bg-rose-600 text-white">
               <PhoneOff className="w-5 h-5" />
