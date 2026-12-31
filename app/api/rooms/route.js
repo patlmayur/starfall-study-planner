@@ -1,25 +1,44 @@
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
 import { NextResponse } from 'next/server';
 
 const ROOM_TTL_MS = 2 * 60 * 60 * 1000; // 2 hours
-
-function getStore() {
-  if (!globalThis.__starfallStudyRooms) {
-    globalThis.__starfallStudyRooms = new Map();
-  }
-  const now = Date.now();
-  for (const [code, room] of globalThis.__starfallStudyRooms.entries()) {
-    if (now - room.updatedAt > ROOM_TTL_MS) {
-      globalThis.__starfallStudyRooms.delete(code);
-    }
-  }
-  return globalThis.__starfallStudyRooms;
-}
+const STORE_FILE = path.join(os.tmpdir(), 'starfall-study-rooms.json');
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type',
 };
+
+function loadStore() {
+  const now = Date.now();
+  let raw = {};
+  try {
+    if (fs.existsSync(STORE_FILE)) {
+      raw = JSON.parse(fs.readFileSync(STORE_FILE, 'utf8')) || {};
+    }
+  } catch {
+    raw = {};
+  }
+
+  const cleaned = {};
+  for (const [code, room] of Object.entries(raw)) {
+    if (room && now - (room.updatedAt || 0) <= ROOM_TTL_MS) {
+      cleaned[code] = room;
+    }
+  }
+  return cleaned;
+}
+
+function saveStore(storeObj) {
+  try {
+    fs.writeFileSync(STORE_FILE, JSON.stringify(storeObj), 'utf8');
+  } catch (err) {
+    console.error('[api/rooms] Failed to persist rooms:', err.message);
+  }
+}
 
 export async function OPTIONS() {
   return new NextResponse(null, { status: 204, headers: corsHeaders });
@@ -32,8 +51,8 @@ export async function GET(req) {
     return NextResponse.json({ message: 'Room code is required.' }, { status: 400, headers: corsHeaders });
   }
 
-  const store = getStore();
-  const room = store.get(code);
+  const store = loadStore();
+  const room = store[code];
   if (!room) {
     return NextResponse.json({ message: 'Room not found or expired.' }, { status: 404, headers: corsHeaders });
   }
@@ -50,7 +69,7 @@ export async function POST(req) {
       return NextResponse.json({ message: 'Invalid room code.' }, { status: 400, headers: corsHeaders });
     }
 
-    const store = getStore();
+    const store = loadStore();
 
     if (action === 'create') {
       const room = {
@@ -68,13 +87,14 @@ export async function POST(req) {
         createdAt: Date.now(),
         updatedAt: Date.now(),
       };
-      store.set(code, room);
+      store[code] = room;
+      saveStore(store);
       return NextResponse.json({ room }, { headers: corsHeaders });
     }
 
-    const room = store.get(code);
+    const room = store[code];
     if (!room) {
-      return NextResponse.json({ message: 'Room not found.' }, { status: 404, headers: corsHeaders });
+      return NextResponse.json({ message: 'Room not found or expired.' }, { status: 404, headers: corsHeaders });
     }
 
     room.updatedAt = Date.now();
@@ -88,17 +108,20 @@ export async function POST(req) {
       room.status = 'connected';
       room.answer = null;
       room.guestCandidates = [];
+      saveStore(store);
       return NextResponse.json({ room }, { headers: corsHeaders });
     }
 
     if (action === 'offer') {
       room.offer = body.offer;
+      saveStore(store);
       return NextResponse.json({ ok: true }, { headers: corsHeaders });
     }
 
     if (action === 'answer') {
       room.answer = body.answer;
       room.status = 'connected';
+      saveStore(store);
       return NextResponse.json({ ok: true }, { headers: corsHeaders });
     }
 
@@ -108,6 +131,7 @@ export async function POST(req) {
       } else if (body.role === 'guest' && body.candidate) {
         room.guestCandidates.push(body.candidate);
       }
+      saveStore(store);
       return NextResponse.json({ ok: true }, { headers: corsHeaders });
     }
 
@@ -124,12 +148,13 @@ export async function POST(req) {
       };
       room.messages.push(msg);
       if (room.messages.length > 100) room.messages = room.messages.slice(-100);
+      saveStore(store);
       return NextResponse.json({ message: msg }, { headers: corsHeaders });
     }
 
     if (action === 'leave') {
       if (body.role === 'host') {
-        store.delete(code);
+        delete store[code];
       } else {
         room.guestTabId = null;
         room.guestName = null;
@@ -137,6 +162,7 @@ export async function POST(req) {
         room.guestCandidates = [];
         room.status = 'waiting';
       }
+      saveStore(store);
       return NextResponse.json({ ok: true }, { headers: corsHeaders });
     }
 

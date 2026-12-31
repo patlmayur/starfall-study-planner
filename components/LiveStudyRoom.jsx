@@ -43,6 +43,7 @@ export default function LiveStudyRoom() {
   const localVideoRef = useRef(null);
   const remoteVideoRef = useRef(null);
   const localStreamRef = useRef(null);
+  const remoteStreamRef = useRef(null);
   const peerRef = useRef(null);
   const pollIntervalRef = useRef(null);
   const pendingCandidatesRef = useRef([]);
@@ -85,6 +86,7 @@ export default function LiveStudyRoom() {
     peerRef.current = null;
     localStreamRef.current?.getTracks().forEach(track => track.stop());
     localStreamRef.current = null;
+    remoteStreamRef.current = null;
     if (localVideoRef.current) localVideoRef.current.srcObject = null;
     if (remoteVideoRef.current) remoteVideoRef.current.srcObject = null;
     setPeerCount(1);
@@ -100,13 +102,17 @@ export default function LiveStudyRoom() {
     return () => leaveRoom(false);
   }, [leaveRoom]);
 
-  // Attach local video preview once the active room UI mounts
+  // Attach local & remote video previews once the active room UI mounts
   useEffect(() => {
     if (activeRoom && localVideoRef.current && localStreamRef.current) {
       localVideoRef.current.srcObject = localStreamRef.current;
       localVideoRef.current.play?.().catch(() => {});
     }
-  }, [activeRoom, hasLocalMedia, cameraOn]);
+    if (activeRoom && remoteVideoRef.current && remoteStreamRef.current) {
+      remoteVideoRef.current.srcObject = remoteStreamRef.current;
+      remoteVideoRef.current.play?.().catch(() => {});
+    }
+  }, [activeRoom, hasLocalMedia, cameraOn, peerCount]);
 
   const tryCreateLocalStream = async () => {
     setMediaNotice('');
@@ -219,9 +225,20 @@ export default function LiveStudyRoom() {
     }
 
     peer.ontrack = (event) => {
+      const incoming = event.streams?.[0] || remoteStreamRef.current || new MediaStream();
+      if (!event.streams?.[0] && event.track) {
+        incoming.addTrack(event.track);
+      }
+      remoteStreamRef.current = incoming;
       if (remoteVideoRef.current) {
-        remoteVideoRef.current.srcObject = event.streams[0];
-        remoteVideoRef.current.play?.().catch(() => {});
+        remoteVideoRef.current.srcObject = incoming;
+        remoteVideoRef.current.play?.().catch(() => {
+          // If browser blocks unmuted autoplay, mute remote element so video still renders
+          if (remoteVideoRef.current) {
+            remoteVideoRef.current.muted = true;
+            remoteVideoRef.current.play?.().catch(() => {});
+          }
+        });
       }
       setPeerCount(2);
       setStatus('Connected');
